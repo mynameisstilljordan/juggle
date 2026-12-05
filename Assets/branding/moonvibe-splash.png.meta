@@ -1,0 +1,522 @@
+fileFormatVersion: 2
+guid: a0869845fc06a204abce7f2f31637979
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 8743327107872811692
+    second: moonvibe-splash_0
+  - first:
+      213: 5924287816247799857
+    second: moonvibe-splash_1
+  - first:
+      213: -3722370860954803839
+    second: moonvibe-splash_2
+  - first:
+      213: -4187044694952738532
+    second: moonvibe-splash_3
+  - first:
+      213: -1558721583735395075
+    second: moonvibe-splash_4
+  - first:
+      213: -685829691282301823
+    second: moonvibe-splash_5
+  - first:
+      213: 2064887826065819592
+    second: moonvibe-splash_6
+  - first:
+      213: 2092965686319537164
+    second: moonvibe-splash_7
+  - first:
+      213: 4987837817319672627
+    second: moonvibe-splash_8
+  - first:
+      213: -4585138662062604089
+    second: moonvibe-splash_9
+  - first:
+      213: -4406934526668906742
+    second: moonvibe-splash_10
+  - first:
+      213: -3085945586717363925
+    second: moonvibe-splash_11
+  - first:
+      213: 9148425309173561521
+    second: moonvibe-splash_12
+  - first:
+      213: -5264051162081480264
+    second: moonvibe-splash_13
+  - first:
+      213: 7456114695769367006
+    second: moonvibe-splash_14
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationMethod: 0
+  spriteTessellationDetail: -1
+  spriteGeometrySubdivision: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: moonvibe-splash_0
+      rect:
+        serializedVersion: 2
+        x: 75
+        y: 135
+        width: 221
+        height: 130
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: caa6dc33ea9865970800000000000000
+      internalID: 8743327107872811692
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_1
+      rect:
+        serializedVersion: 2
+        x: 251
+        y: 249
+        width: 23
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 130ff92716c473250800000000000000
+      internalID: 5924287816247799857
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_2
+      rect:
+        serializedVersion: 2
+        x: 803
+        y: 236
+        width: 20
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 18126868c6b775cc0800000000000000
+      internalID: -3722370860954803839
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_3
+      rect:
+        serializedVersion: 2
+        x: 834
+        y: 143
+        width: 77
+        height: 111
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c1188aaa801a4e5c0800000000000000
+      internalID: -4187044694952738532
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_4
+      rect:
+        serializedVersion: 2
+        x: 1029
+        y: 236
+        width: 20
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dfca7b16afe4e5ae0800000000000000
+      internalID: -1558721583735395075
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_5
+      rect:
+        serializedVersion: 2
+        x: 355
+        y: 145
+        width: 114
+        height: 84
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 18cd3ba87817b76f0800000000000000
+      internalID: -685829691282301823
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_6
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 143
+        width: 79
+        height: 86
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c78ead9984f7ac10800000000000000
+      internalID: 2064887826065819592
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_7
+      rect:
+        serializedVersion: 2
+        x: 559
+        y: 143
+        width: 79
+        height: 86
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c0c5824e335bb0d10800000000000000
+      internalID: 2092965686319537164
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_8
+      rect:
+        serializedVersion: 2
+        x: 646
+        y: 145
+        width: 70
+        height: 84
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 33b4992711c583540800000000000000
+      internalID: 4987837817319672627
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_9
+      rect:
+        serializedVersion: 2
+        x: 717
+        y: 145
+        width: 81
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7c049d11ea05e50c0800000000000000
+      internalID: -4585138662062604089
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_10
+      rect:
+        serializedVersion: 2
+        x: 803
+        y: 145
+        width: 20
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a0fde7d956c67d2c0800000000000000
+      internalID: -4406934526668906742
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_11
+      rect:
+        serializedVersion: 2
+        x: 915
+        y: 143
+        width: 77
+        height: 86
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b21f683c6d48c25d0800000000000000
+      internalID: -3085945586717363925
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_12
+      rect:
+        serializedVersion: 2
+        x: 997
+        y: 145
+        width: 22
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1b8bb77295cb5fe70800000000000000
+      internalID: 9148425309173561521
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_13
+      rect:
+        serializedVersion: 2
+        x: 1029
+        y: 145
+        width: 19
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8b1b6a4bb5552f6b0800000000000000
+      internalID: -5264051162081480264
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moonvibe-splash_14
+      rect:
+        serializedVersion: 2
+        x: 1056
+        y: 143
+        width: 79
+        height: 86
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ed127e5cfc0797760800000000000000
+      internalID: 7456114695769367006
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      moonvibe-splash_0: 8743327107872811692
+      moonvibe-splash_1: 5924287816247799857
+      moonvibe-splash_10: -4406934526668906742
+      moonvibe-splash_11: -3085945586717363925
+      moonvibe-splash_12: 9148425309173561521
+      moonvibe-splash_13: -5264051162081480264
+      moonvibe-splash_14: 7456114695769367006
+      moonvibe-splash_2: -3722370860954803839
+      moonvibe-splash_3: -4187044694952738532
+      moonvibe-splash_4: -1558721583735395075
+      moonvibe-splash_5: -685829691282301823
+      moonvibe-splash_6: 2064887826065819592
+      moonvibe-splash_7: 2092965686319537164
+      moonvibe-splash_8: 4987837817319672627
+      moonvibe-splash_9: -4585138662062604089
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
