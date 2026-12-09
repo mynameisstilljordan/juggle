@@ -252,7 +252,7 @@ namespace Juggle
         protected override float CardHeight => 1420f;
         protected override float CardWidth => 920f;
 
-        TextMeshProUGUI _title, _scoreLabel, _score, _coins, _progressText;
+        TextMeshProUGUI _title, _scoreLabel, _score, _coins, _progressText, _bestLine;
         readonly TextMeshProUGUI[] _statValues = new TextMeshProUGUI[3];
         readonly Image[] _stars = new Image[3];
         RectTransform _starsRow, _crown, _progress, _progressFill, _doubleRt;
@@ -272,6 +272,8 @@ namespace Juggle
             }
             _crown = UI.Icon(Card, Art.Crown, Pal.Gold, 160f).rectTransform;
             _crown.Place(0.5f, 1f, 0f, -280f, 160f, 160f);
+            _bestLine = UI.Text(Card, "", 46f, Pal.A(Pal.Ink, 0.4f));
+            _bestLine.rectTransform.Place(0.5f, 1f, 0f, -270f, 700f, 70f);
 
             _scoreLabel = UI.Text(Card, "SCORE", 40f, Pal.A(Pal.Ink, 0.45f));
             _scoreLabel.rectTransform.Place(0.5f, 1f, 0f, -430f, 600f, 60f);
@@ -326,6 +328,8 @@ namespace Juggle
 
             _starsRow.gameObject.SetActive(level && r.Win && !r.Level.IsDaily);
             _crown.gameObject.SetActive(!level && r.NewBest);
+            _bestLine.gameObject.SetActive(!level && !r.NewBest);
+            _bestLine.text = "BEST  " + Save.Data.best;
             _progress.gameObject.SetActive(level && !r.Win);
             if (level && !r.Win)
             {

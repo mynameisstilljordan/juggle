@@ -212,7 +212,7 @@ namespace Juggle
         {
             Body.linearVelocity = velocity;
             Taps++;
-            _squashVel = -14f;
+            _squashVel = -7f;
             _spin += velocity.x * -40f;
             if (perfect) _happyT = 0.55f;
         }
@@ -260,7 +260,7 @@ namespace Juggle
         {
             float impact = c.relativeVelocity.magnitude;
             if (impact < 2f) return;
-            _squashVel = Mathf.Min(_squashVel, -impact * 0.8f);
+            _squashVel = Mathf.Min(_squashVel, -Mathf.Min(impact * 0.35f, 6f));
             Vector2 p = c.GetContact(0).point;
             Fx.Burst(p, new Color(1, 1, 1, 0.7f), 4, impact * 0.3f, 0.12f);
             Sfx.Play(Snd.Tick, Random.Range(0.8f, 1.2f), Mathf.Clamp01(impact / 15f) * 0.6f);
@@ -275,15 +275,17 @@ namespace Juggle
             if (Grace > 0f) Grace -= dt;
 
             // Squash spring
-            float acc = -320f * _squash - 14f * _squashVel;
-            _squashVel += acc * dt;
-            _squash += _squashVel * dt;
-            _squash = Mathf.Clamp(_squash, -0.4f, 0.4f);
+            // (unscaled, so the squash still plays out during hit-stop)
+            float sdt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float acc = -420f * _squash - 16f * _squashVel;
+            _squashVel += acc * sdt;
+            _squash += _squashVel * sdt;
+            _squash = Mathf.Clamp(_squash, -0.24f, 0.2f);
 
             Vector2 v = Body.linearVelocity;
             float stretch = Mathf.Clamp(Mathf.Abs(v.y) * 0.007f, 0f, 0.12f);
             float sy = 1f + stretch + _squash;
-            float sx = 1f / Mathf.Max(0.5f, sy);
+            float sx = 1f / Mathf.Max(0.7f, sy);
             float d = Radius * 2f * _popIn;
             _squashT.localScale = new Vector3(d * sx, d * sy, 1f);
 

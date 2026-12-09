@@ -181,6 +181,13 @@ namespace Juggle
             t.text = text;
             t.fontSize = 8f * size;
             t.color = color;
+            // Keep the whole word on screen.
+            if (World.I != null)
+            {
+                float half = t.GetPreferredValues(text).x * 0.5f + 0.3f;
+                float lo = World.I.Left + half, hi = World.I.Right - half;
+                pos.x = lo < hi ? Mathf.Clamp(pos.x, lo, hi) : (World.I.Left + World.I.Right) * 0.5f;
+            }
             t.transform.position = new Vector3(pos.x, pos.y, -1f);
             t.transform.localScale = Vector3.zero;
             t.transform.localRotation = Quaternion.Euler(0, 0, Random.Range(-8f, 8f));

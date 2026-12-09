@@ -166,9 +166,13 @@ namespace Juggle
             if (_lastWin && _current != null && !_current.IsDaily && _current.Index + 1 < Levels.Count)
                 next = Levels.Get(_current.Index + 1);
 
-            Monetization.Instance?.ShowInterstitialIfDue();
-            if (again) StartLevel(next);
-            else GoHome();
+            void Continue()
+            {
+                if (again) StartLevel(next);
+                else GoHome();
+            }
+            if (Monetization.Instance != null) Monetization.Instance.ShowInterstitialIfDue(Continue);
+            else Continue();
         }
 
         bool _lastWin;
@@ -194,7 +198,10 @@ namespace Juggle
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) { Pause(); Save.Write(); }
+            if (!paused) return;
+            Save.Write();
+            // Full-screen ads also pause the app; that shouldn't open the pause menu.
+            if (Monetization.Instance == null || !Monetization.Instance.ShowingAd) Pause();
         }
 
         void OnApplicationQuit() => Save.Write();

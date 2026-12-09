@@ -68,6 +68,7 @@ namespace Juggle
         public event Action ScoreBumped;
 
         readonly List<Ball> _balls = new List<Ball>();
+        readonly List<Ball> _snapshot = new List<Ball>();
         readonly Dictionary<Ball, float> _lastKick = new Dictionary<Ball, float>();
         float _comboTimer, _feverLeft;
         int _nextAdd, _nextGold, _nextBomb;
@@ -760,7 +761,7 @@ namespace Juggle
                 float ratio = Juggles > 0 ? Perfects / (float)Juggles : 0f;
                 r.Stars = ratio >= 0.6f ? 3 : ratio >= 0.3f ? 2 : 1;
             }
-            r.Coins = CoinsEarned + Score / 10 + (win ? 10 + r.Stars * 5 : 0);
+            r.Coins = CoinsEarned + (Score > 0 ? Mathf.Max(1, Score / 5) : 0) + (win ? 10 + r.Stars * 5 : 0);
             if (Level != null && Level.IsDaily && win && Save.DailyAvailable) r.Coins += 50 + Save.Data.dailyStreak * 10;
 
             var d = Save.Data;
@@ -806,7 +807,9 @@ namespace Juggle
         void DemoPilot()
         {
             _demoTimer -= Time.deltaTime;
-            foreach (var b in _balls)
+            _snapshot.Clear();
+            _snapshot.AddRange(_balls);   // kicks can split or spawn balls
+            foreach (var b in _snapshot)
             {
                 if (b == null || b.Dead || b.Kind == BallKind.Bomb) continue;
                 var v = b.Body.linearVelocity;

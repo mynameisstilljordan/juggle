@@ -132,14 +132,28 @@ static bool UseTestAds => Application.isEditor || Debug.isDebugBuild;
     /// <summary>Call once per finished game.</summary>
     public void RecordGamePlayed() => _gamesSinceInterstitial++;
 
-    /// <summary>Shows an interstitial if one is due, loaded, and ads aren't removed.</summary>
-    public void ShowInterstitialIfDue()
+    /// <summary>True while a full-screen ad covers the game.</summary>
+    public bool ShowingAd { get; private set; }
+
+    /// <summary>
+    /// Shows an interstitial if one is due, loaded, and ads aren't removed.
+    /// <paramref name="then"/> runs once the ad closes, or straight away if none shows.
+    /// </summary>
+    public void ShowInterstitialIfDue(Action then = null)
     {
-        if (AdsRemoved || _gamesSinceInterstitial < GamesPerInterstitial) return;
-        if (_interstitial == null || !_interstitial.CanShowAd()) return;
+        if (AdsRemoved || _gamesSinceInterstitial < GamesPerInterstitial
+            || _interstitial == null || !_interstitial.CanShowAd())
+        {
+            then?.Invoke();
+            return;
+        }
         _gamesSinceInterstitial = 0;
+        _afterInterstitial = then;
+        ShowingAd = true;
         _interstitial.Show();
     }
+
+    Action _afterInterstitial;
 
     void LoadInterstitial()
     {
@@ -161,6 +175,10 @@ static bool UseTestAds => Application.isEditor || Debug.isDebugBuild;
 
     void ReplaceInterstitial()
     {
+        ShowingAd = false;
+        var then = _afterInterstitial;
+        _afterInterstitial = null;
+        then?.Invoke();
         DestroyInterstitial();
         LoadInterstitial();
     }
@@ -179,9 +197,11 @@ static bool UseTestAds => Application.isEditor || Debug.isDebugBuild;
         RewardedAd ad = _rewarded;
         _rewarded = null;
         bool earned = false;
+        ShowingAd = true;
 
         void Finish()
         {
+            ShowingAd = false;
             ad.Destroy();
             if (earned)
             {
