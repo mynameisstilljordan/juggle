@@ -128,7 +128,7 @@ namespace Juggle
         public void SetColors(Color bg, Color fg, float seconds = 0.45f)
         {
             Tween.Kill((this, 1));
-            if (Prefs.HighContrast) fg = Themes.Readable(bg, fg);
+            if (Prefs.HighContrast) Themes.MakeReadable(ref bg, ref fg);
             if (seconds <= 0f) { Apply(bg, fg); return; }
             Color fromBg = Bg, fromFg = Fg;
             Tween.Run((this, 1), this, seconds, k => Apply(Color.Lerp(fromBg, bg, k), Color.Lerp(fromFg, fg, k)), Ease.OutCubic);

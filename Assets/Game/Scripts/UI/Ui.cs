@@ -218,7 +218,8 @@ namespace Juggle
 
     // ==================================================================== Tint
 
-    public enum Ink { Fg, Bg }
+    /// <summary>Dim is for the layer behind popups: it always darkens, whatever the theme.</summary>
+    public enum Ink { Fg, Bg, Dim }
 
     /// <summary>Keeps a graphic in the live theme colour (with its own alpha).</summary>
     public sealed class Tint : MonoBehaviour
@@ -252,6 +253,14 @@ namespace Juggle
             if (_g == null) _g = GetComponent<Graphic>();
             _version = World.ColorVersion;
             _lastAlpha = Alpha;
+            if (Ink == Ink.Dim)
+            {
+                bool darkTheme = Themes.Luminance(World.Bg) < Themes.Luminance(World.Fg);
+                var dim = darkTheme ? Color.Lerp(World.Bg, Color.black, 0.65f) : World.Fg;
+                dim.a = darkTheme ? 0.8f : Alpha;
+                _g.color = dim;
+                return;
+            }
             var c = Ink == Ink.Fg ? World.Fg : World.Bg;
             c.a = Prefs.HighContrast && Alpha >= 0.55f ? 1f : Alpha;   // no faded text
             _g.color = c;
@@ -520,7 +529,7 @@ namespace Juggle
 
         protected override void Build()
         {
-            var dim = UI.Img(Rt, Art.Square, Ink.Fg, 0.55f, "dim");
+            var dim = UI.Img(Rt, Art.Square, Ink.Dim, 0.55f, "dim");
             UI.Fill(dim.rectTransform, -400f);
             dim.raycastTarget = true;
             var b = dim.gameObject.AddComponent<Button>();
