@@ -33,7 +33,7 @@ namespace Juggle
         /// <summary>Adds shake. 0.2 is a nudge, 0.6 is a hit, 1 is an explosion.</summary>
         public static void Shake(float amount)
         {
-            if (_i != null) _i._trauma = Mathf.Clamp01(_i._trauma + amount);
+            if (_i != null && !Prefs.ReduceMotion) _i._trauma = Mathf.Clamp01(_i._trauma + amount);
         }
 
         /// <summary>Freezes time for a few frames to sell an impact.</summary>
@@ -50,7 +50,7 @@ namespace Juggle
             _i._slowTimer = seconds;
         }
 
-        public static void ZoomPunch(float amount) { if (_i != null) _i._zoom = Mathf.Max(_i._zoom, amount); }
+        public static void ZoomPunch(float amount) { if (_i != null && !Prefs.ReduceMotion) _i._zoom = Mathf.Max(_i._zoom, amount); }
 
         public static void ResetAll()
         {

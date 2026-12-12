@@ -253,7 +253,7 @@ namespace Juggle
             _version = World.ColorVersion;
             _lastAlpha = Alpha;
             var c = Ink == Ink.Fg ? World.Fg : World.Bg;
-            c.a = Alpha;
+            c.a = Prefs.HighContrast && Alpha >= 0.55f ? 1f : Alpha;   // no faded text
             _g.color = c;
         }
     }
@@ -371,7 +371,7 @@ namespace Juggle
             var info = _text.textInfo;
             if (info.characterCount == 0) return;
 
-            float height = Amplitude * _text.fontSize;
+            float height = Prefs.ReduceMotion ? 0f : Amplitude * _text.fontSize;
             float time = Time.unscaledTime * Frequency;
             for (int i = 0; i < info.characterCount; i++)
             {
@@ -416,6 +416,7 @@ namespace Juggle
         /// <summary>The original score punch: swell to <paramref name="peak"/> and back.</summary>
         public static void ScorePunch(this Transform t, float peak = 1.35f, float duration = 0.2f)
         {
+            if (Prefs.ReduceMotion) { Tween.Kill((t, 0)); t.localScale = Vector3.one; return; }
             Tween.Run((t, 0), t, duration, k => t.localScale = Vector3.one * Mathf.LerpUnclamped(1f, peak, Mathf.Sin(k * Mathf.PI)), Ease.Linear, 0f, () => t.localScale = Vector3.one);
         }
     }
@@ -495,6 +496,7 @@ namespace Juggle
         /// <summary>Pops an element in after a delay.</summary>
         protected static void PopIn(Transform t, float delay, float from = 0.5f)
         {
+            if (Prefs.ReduceMotion) { Tween.Kill((t, 0)); t.localScale = Vector3.one; return; }
             t.localScale = Vector3.one * from;
             t.ScaleTo(Vector3.one, 0.5f, Ease.OutBack, delay);
         }
@@ -537,9 +539,12 @@ namespace Juggle
 
         protected override void OnShow()
         {
-            Card.localScale = Vector3.one * 0.8f;
-            Card.ScaleTo(Vector3.one, 0.45f, Ease.OutBack);
-            Card.MoveFromTo(new Vector2(0f, -160f), Vector2.zero, 0.45f, Ease.OutBack);
+            if (!Prefs.ReduceMotion)   // otherwise it just fades in
+            {
+                Card.localScale = Vector3.one * 0.8f;
+                Card.ScaleTo(Vector3.one, 0.45f, Ease.OutBack);
+                Card.MoveFromTo(new Vector2(0f, -160f), Vector2.zero, 0.45f, Ease.OutBack);
+            }
             Sfx.Play(Snd.Whoosh, 1.1f, 0.5f);
         }
 

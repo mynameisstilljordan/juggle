@@ -58,6 +58,38 @@ namespace Juggle
         /// <summary>Ball and text colour, honouring "invert colours".</summary>
         public static Color Secondary(int i) => C[Prefs.Invert ? Pairs[i, 0] : Pairs[i, 1]];
 
+        const float ReadableRatio = 4.5f;   // WCAG AA for text
+
+        /// <summary>
+        /// Darkens or lightens <paramref name="ink"/> just enough to read clearly on
+        /// <paramref name="bg"/>, keeping its hue as far as possible.
+        /// </summary>
+        public static Color Readable(Color bg, Color ink)
+        {
+            if (Contrast(bg, ink) >= ReadableRatio) return ink;
+            bool darker = Luminance(ink) < Luminance(bg);
+            Color end = darker ? Color.black : Color.white;
+            if (Contrast(bg, end) < ReadableRatio) end = darker ? Color.white : Color.black;
+            for (float k = 0.05f; k < 1f; k += 0.05f)
+            {
+                Color c = Color.Lerp(ink, end, k);
+                if (Contrast(bg, c) >= ReadableRatio) return c;
+            }
+            return end;
+        }
+
+        public static float Contrast(Color a, Color b)
+        {
+            float la = Luminance(a), lb = Luminance(b);
+            return (Mathf.Max(la, lb) + 0.05f) / (Mathf.Min(la, lb) + 0.05f);
+        }
+
+        static float Luminance(Color c)
+        {
+            Color l = c.linear;
+            return 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b;
+        }
+
         /// <summary>Total score needed for a theme: 0, 50, 150, 300, ... (as in the original).</summary>
         public static int Requirement(int i) => 25 * i * (i + 1);
 

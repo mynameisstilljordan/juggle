@@ -26,7 +26,8 @@ namespace Juggle
         public Rigidbody2D Body { get; private set; }
 
         Transform _vis;
-        SpriteRenderer _eraser, _body, _flash;
+        SpriteRenderer _eraser, _rim, _body, _flash;
+        bool _negate;
         TrailRenderer _trail;
         float _popT = 1f, _squash, _squashVel, _spawnT = 1f;
         bool _flashBody;
@@ -58,9 +59,20 @@ namespace Juggle
             _vis.SetParent(transform, false);
             _eraser = Layer("eraser", EraserOrder);
             // Each body needs its own order, or Unity interleaves the negate passes of several balls.
-            _body = Layer("body", BodyOrder + _slot++ % BodySlots);
-            _body.sharedMaterial = World.I.Negate;
-            _body.color = Color.white;
+            int slot = BodyOrder + _slot++ * 2 % BodySlots;
+            _body = Layer("body", slot + 1);
+            _negate = Prefs.Overlap;
+            if (_negate)
+            {
+                _body.sharedMaterial = World.I.Negate;
+                _body.color = Color.white;
+            }
+            else
+            {
+                // Plain solid balls: a thin background-coloured rim keeps overlaps readable.
+                _rim = Layer("rim", slot);
+                _rim.transform.localScale = Vector3.one * 1.1f;
+            }
             _flash = Layer("flash", BodyOrder + BodySlots);
             _flash.color = Color.clear;
 
@@ -114,6 +126,7 @@ namespace Juggle
         {
             var fg = World.Fg;
             _eraser.color = World.Bg;
+            if (!_negate) { _body.color = fg; _rim.color = World.Bg; }
             var tc = new Gradient();
             tc.SetKeys(new[] { new GradientColorKey(fg, 0f), new GradientColorKey(fg, 1f) },
                        new[] { new GradientAlphaKey(0.22f, 0f), new GradientAlphaKey(0f, 1f) });
@@ -145,7 +158,7 @@ namespace Juggle
                 float k = Mathf.Clamp01(_popT / PopTime);
                 k = 1f - (1f - k) * (1f - k);
                 pop = Mathf.LerpUnclamped(PopScale, 1f, k);
-                flash = new Color(1f, 1f, 1f, (1f - k) * (_flashBody ? 1f : 0.85f));
+                flash = new Color(1f, 1f, 1f, (1f - k) * (Prefs.ReduceMotion ? 0.3f : _flashBody ? 1f : 0.85f));
             }
             _flash.color = flash;
 

@@ -128,6 +128,7 @@ namespace Juggle
         public void SetColors(Color bg, Color fg, float seconds = 0.45f)
         {
             Tween.Kill((this, 1));
+            if (Prefs.HighContrast) fg = Themes.Readable(bg, fg);
             if (seconds <= 0f) { Apply(bg, fg); return; }
             Color fromBg = Bg, fromFg = Fg;
             Tween.Run((this, 1), this, seconds, k => Apply(Color.Lerp(fromBg, bg, k), Color.Lerp(fromFg, fg, k)), Ease.OutCubic);
@@ -153,6 +154,7 @@ namespace Juggle
 
         public void Flash(Color color, float alpha = 0.5f)
         {
+            if (Prefs.ReduceMotion) return;
             _flashColor = color;
             _flashAlpha = alpha;
         }
@@ -162,11 +164,12 @@ namespace Juggle
             if (Screen.width != _lastW || Screen.height != _lastH) Layout();
             float dt = Time.unscaledDeltaTime;
 
+            float drift = Prefs.ReduceMotion ? 0f : dt;
             foreach (var m in _motes)
             {
                 var p = m.t.position;
-                p.y += m.speed * dt;
-                p.x += Mathf.Sin(Time.unscaledTime * 0.4f + m.phase) * dt * 0.15f;
+                p.y += m.speed * drift;
+                p.x += Mathf.Sin(Time.unscaledTime * 0.4f + m.phase) * drift * 0.15f;
                 if (p.y > Top + 0.6f) { p.y = Bottom - 0.6f; p.x = Random.Range(Left, Right); }
                 m.t.position = p;
                 m.r.color = new Color(Fg.r, Fg.g, Fg.b, m.alpha);

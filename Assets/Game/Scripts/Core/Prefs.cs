@@ -23,7 +23,7 @@ namespace Juggle
         public static bool Invert { get => PlayerPrefs.GetInt("invertColors", 0) == 1; set => PlayerPrefs.SetInt("invertColors", value ? 1 : 0); }
 
         // Cached: read on every tap.
-        static int _sound = -1, _haptics = -1;
+        static int _sound = -1, _haptics = -1, _overlap = -1, _contrast = -1, _motion = -1;
 
         public static bool Sound
         {
@@ -35,6 +35,44 @@ namespace Juggle
         {
             get { if (_haptics < 0) _haptics = PlayerPrefs.GetInt("touchVibration", 1); return _haptics == 1; }
             set { _haptics = value ? 1 : 0; PlayerPrefs.SetInt("touchVibration", _haptics); }
+        }
+
+        /// <summary>Flip colours where balls overlap. Off: solid balls with a rim.</summary>
+        public static bool Overlap
+        {
+            get { if (_overlap < 0) _overlap = PlayerPrefs.GetInt("overlapEffect", 1); return _overlap == 1; }
+            set { _overlap = value ? 1 : 0; PlayerPrefs.SetInt("overlapEffect", _overlap); }
+        }
+
+        /// <summary>Push every theme to a readable contrast.</summary>
+        public static bool HighContrast
+        {
+            get { if (_contrast < 0) _contrast = PlayerPrefs.GetInt("highContrast", 0); return _contrast == 1; }
+            set { _contrast = value ? 1 : 0; PlayerPrefs.SetInt("highContrast", _contrast); }
+        }
+
+        /// <summary>No shake, zoom, flashes or idle movement. Follows the phone's own setting until changed here.</summary>
+        public static bool ReduceMotion
+        {
+            get { if (_motion < 0) _motion = PlayerPrefs.GetInt("reduceMotion", SystemReducesMotion() ? 1 : 0); return _motion == 1; }
+            set { _motion = value ? 1 : 0; PlayerPrefs.SetInt("reduceMotion", _motion); }
+        }
+
+        /// <summary>Android's "Remove animations" accessibility switch.</summary>
+        static bool SystemReducesMotion()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var resolver = activity.Call<AndroidJavaObject>("getContentResolver");
+                using var global = new AndroidJavaClass("android.provider.Settings$Global");
+                return global.CallStatic<float>("getFloat", resolver, "animator_duration_scale", 1f) == 0f;
+            }
+            catch (System.Exception e) { Debug.LogWarning("Couldn't read the animation setting: " + e.Message); }
+#endif
+            return false;
         }
 
         public static void Save() => PlayerPrefs.Save();

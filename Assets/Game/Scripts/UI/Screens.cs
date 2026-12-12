@@ -133,13 +133,13 @@ namespace Juggle
             _ball.anchoredPosition = UI.WorldToLocal(Vector3.zero, Rt);
             // Breathe, and send out a ripple now and then.
             float d = GameBallSize * BallScale;
-            float breathe = 1f + Mathf.Sin(t * 2.6f) * 0.035f;
+            float breathe = Prefs.ReduceMotion ? 1f : 1f + Mathf.Sin(t * 2.6f) * 0.035f;
             SizeBall(d * breathe);
 
             _rippleT += Time.unscaledDeltaTime;
             float k = Mathf.Repeat(_rippleT, 2.2f) / 1.4f;
             _ripple.anchoredPosition = _ball.anchoredPosition;
-            if (k <= 1f)
+            if (k <= 1f && !Prefs.ReduceMotion)
             {
                 float s = d * Mathf.Lerp(1f, 1.7f, Easing.Eval(Ease.OutCubic, k));
                 _ripple.sizeDelta = new Vector2(s, s);
@@ -297,13 +297,12 @@ namespace Juggle
             UI.Fill(frame.rectTransform);
 
             _swatch = UI.Node("swatch", _panel).Place(0f, 0.5f, 150f, 62f, 170f, 170f);
-            _swatchOuter = UI.RawImg(_swatch, Art.Circle, Color.gray, "outer");
+            _swatchOuter = UI.Img(_swatch, Art.Circle, Ink.Fg, 1f, "outer");
             UI.Fill(_swatchOuter.rectTransform);
             _swatchInner = UI.RawImg(_swatch, Art.Circle, Color.black, "inner");
             _swatchInner.rectTransform.Place(0.5f, 0.5f, 0f, 0f, 76f, 76f);
-            _swatchMark = UI.Text(_swatch, "?", 70f);
+            _swatchMark = UI.Text(_swatch, "?", 100f, Ink.Bg);
             _swatchMark.rectTransform.sizeDelta = new Vector2(170f, 170f);
-            Object.DestroyImmediate(_swatchMark.GetComponent<Tint>());
 
             _caption = UI.Text(_panel, "", 34f, Ink.Fg, 0.9f);
             _caption.alignment = TextAlignmentOptions.Left;
@@ -436,11 +435,17 @@ namespace Juggle
                 _caption.text = unlocked ? "NEW THEME UNLOCKED!" : "NEXT THEME";
                 _name.text = unlocked ? Themes.Names[theme] : "???";
             }
-            _swatchOuter.color = unlocked ? Themes.Primary(theme) : Themes.LockedPrimary;
-            _swatchInner.color = unlocked ? Themes.Secondary(theme) : Themes.LockedSecondary;
+            // A mystery ball in the current theme's ink; an unlocked theme shows its own colours.
+            var tint = _swatchOuter.GetComponent<Tint>();
+            tint.enabled = !unlocked;
+            if (unlocked)
+            {
+                _swatchOuter.color = Themes.Primary(theme);
+                _swatchInner.color = Themes.Secondary(theme);
+            }
+            else tint.Set(Ink.Fg);
             _swatchInner.gameObject.SetActive(unlocked);
             _swatchMark.gameObject.SetActive(!unlocked);
-            _swatchMark.color = Themes.LockedSecondary;
         }
 
         void UseUnlocked()
@@ -541,7 +546,7 @@ namespace Juggle
         {
             // The preview ball bounces like it's being juggled.
             float t = Time.unscaledTime * 2.2f;
-            float h = Mathf.Abs(Mathf.Sin(t));
+            float h = Prefs.ReduceMotion ? 0.3f : Mathf.Abs(Mathf.Sin(t));
             float squash = h < 0.12f ? 1f - (0.12f - h) * 1.2f : 1f;
             _ball.anchoredPosition = new Vector2(0f, h * 120f);
             _ball.localScale = new Vector3(2f - squash, squash, 1f);
@@ -585,7 +590,7 @@ namespace Juggle
             _useBtn.Label.text = inUse ? "IN USE" : "USE";
             _useBtn.IconImage.gameObject.SetActive(inUse);
 
-            if (dir != 0)
+            if (dir != 0 && !Prefs.ReduceMotion)
             {
                 // Slide the new theme in from the side it came from.
                 _content.MoveFromTo(new Vector2(dir * 260f, 0f), Vector2.zero, 0.35f, Ease.OutBack);

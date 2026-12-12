@@ -78,27 +78,30 @@ namespace Juggle
 
     public sealed class SettingsModal : Modal
     {
-        protected override float CardHeight => 1180f;
+        protected override float CardHeight => 1500f;
 
-        readonly RectTransform[] _knobs = new RectTransform[3];
-        readonly Tint[] _tracks = new Tint[3];
-        readonly Tint[] _knobTints = new Tint[3];
+        const int Rows = 6;
+        readonly RectTransform[] _knobs = new RectTransform[Rows];
+        readonly Tint[] _tracks = new Tint[Rows];
+        readonly Tint[] _knobTints = new Tint[Rows];
         Pressable _removeAds, _privacy;
 
         protected override void BuildCard()
         {
             Title("SETTINGS", -120f, 90f).gameObject.AddComponent<Wave>();
 
-            string[] names = { "SOUND", "VIBRATION", "INVERT COLORS" };
-            Sprite[] icons = { Art.Sound, Art.Vibrate, Art.Invert };
-            for (int i = 0; i < 3; i++)
+            string[] names = { "SOUND", "VIBRATION", "INVERT COLORS", "OVERLAP EFFECT", "HIGH CONTRAST", "REDUCE MOTION" };
+            Sprite[] icons = { Art.Sound, Art.Vibrate, Art.Invert, Art.Overlap, Art.Eye, Art.Motion };
+            var head = UI.Text(Card, "ACCESSIBILITY", 30f, Ink.Fg, 0.75f);
+            head.rectTransform.Place(0.5f, 1f, 0f, -722f, 700f, 44f);
+            for (int i = 0; i < Rows; i++)
             {
                 int n = i;
-                float y = -280f - i * 140f;
+                float y = -250f - i * 122f - (i > 3 ? 66f : 0f);   // gap for the accessibility heading
                 UI.Icon(Card, icons[i], Ink.Fg, 64f).rectTransform.Place(0f, 1f, 110f, y, 64f, 64f);
                 var label = UI.Text(Card, names[i], 44f);
                 label.alignment = TextAlignmentOptions.Left;
-                label.rectTransform.Place(0f, 1f, 390f, y, 420f, 70f);
+                label.rectTransform.Place(0f, 1f, 410f, y, 460f, 70f);
 
                 var track = UI.Pill(Card, Ink.Fg, 84f);
                 track.rectTransform.Place(1f, 1f, -150f, y, 160f, 84f);
@@ -113,12 +116,12 @@ namespace Juggle
             }
 
             _removeAds = UI.Button(Card, 680f, 140f, UI.Shape.Pill, "REMOVE ADS", Art.Shield, () => Monetization.Instance?.BuyRemoveAds(), false, 48f);
-            _removeAds.Rt().Place(0.5f, 0f, 0f, 380f, 680f, 140f);
+            _removeAds.Rt().Place(0.5f, 0f, 0f, 345f, 680f, 136f);
             _privacy = UI.Button(Card, 680f, 120f, UI.Shape.Pill, "PRIVACY OPTIONS", null, () => Monetization.Instance?.OpenPrivacy(), true, 40f);
-            _privacy.Rt().Place(0.5f, 0f, 0f, 220f, 680f, 120f);
+            _privacy.Rt().Place(0.5f, 0f, 0f, 193f, 680f, 116f);
 
             var ver = UI.Text(Card, "v" + Application.version, 28f, Ink.Fg, 0.75f);
-            ver.rectTransform.Place(0.5f, 0f, 0f, 80f, 400f, 50f);
+            ver.rectTransform.Place(0.5f, 0f, 0f, 82f, 400f, 50f);
         }
 
         void Toggle(int i)
@@ -126,6 +129,9 @@ namespace Juggle
             if (i == 0) Prefs.Sound = !Prefs.Sound;
             if (i == 1) { Prefs.Haptics = !Prefs.Haptics; if (Prefs.Haptics) Haptics.Play(Haptics.Strength.Click); }
             if (i == 2) { Prefs.Invert = !Prefs.Invert; World.I.SetTheme(Themes.Current, 0.4f); }
+            if (i == 3) Prefs.Overlap = !Prefs.Overlap;
+            if (i == 4) { Prefs.HighContrast = !Prefs.HighContrast; World.I.SetTheme(Themes.Current, 0.4f); }
+            if (i == 5) Prefs.ReduceMotion = !Prefs.ReduceMotion;
             Prefs.Save();
             Sfx.Play(Snd.Button);
             Refresh(true);
@@ -133,15 +139,15 @@ namespace Juggle
 
         void Refresh(bool animate)
         {
-            bool[] on = { Prefs.Sound, Prefs.Haptics, Prefs.Invert };
-            for (int i = 0; i < 3; i++)
+            bool[] on = { Prefs.Sound, Prefs.Haptics, Prefs.Invert, Prefs.Overlap, Prefs.HighContrast, Prefs.ReduceMotion };
+            for (int i = 0; i < Rows; i++)
             {
                 // On: filled track, background-coloured knob on the right. Off: faint track, knob left.
                 _tracks[i].Alpha = on[i] ? 1f : 0.2f;
                 _knobTints[i].Set(on[i] ? Ink.Bg : Ink.Fg);
                 var k = _knobs[i];
                 float x = on[i] ? 38f : -38f;
-                if (animate) Tween.Run((k, 1), k, 0.3f, t => k.anchoredPosition = new Vector2(Mathf.LerpUnclamped(-x, x, t), 0f), Ease.OutBack);
+                if (animate && !Mathf.Approximately(k.anchoredPosition.x, x)) Tween.Run((k, 1), k, 0.3f, t => k.anchoredPosition = new Vector2(Mathf.LerpUnclamped(-x, x, t), 0f), Ease.OutBack);
                 else k.anchoredPosition = new Vector2(x, 0f);
             }
 

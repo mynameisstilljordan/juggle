@@ -302,6 +302,20 @@ namespace Juggle
         /// <summary>A circle that stays crisp at share-card size.</summary>
         public static Sprite BigCircle => Build("circle_big", 512, (x, y) => x * x + y * y <= 1f, 512);
 
+        /// <summary>Two discs, blank where they cross.</summary>
+        public static Sprite Overlap => Build("i_overlap", 128, (x, y) =>
+            Disc(x + 0.36f, y, 0.6f) != Disc(x - 0.36f, y, 0.6f), 128);
+        static bool Disc(float x, float y, float r) => x * x + y * y <= r * r;
+
+        /// <summary>An eye.</summary>
+        public static Sprite Eye => Build("i_eye", 128, (x, y) =>
+            Disc(x, Mathf.Abs(y) + 0.62f, 1.15f) && (!Disc(x, y, 0.4f) || Disc(x, y, 0.2f)), 128);
+
+        /// <summary>A ball with speed lines.</summary>
+        public static Sprite Motion => Build("i_motion", 128, (x, y) =>
+            Disc(x - 0.4f, y, 0.55f) || Capsule(x, y, -0.9f, 0.4f, -0.35f, 0.4f, 0.09f) ||
+            Capsule(x, y, -0.75f, 0f, -0.4f, 0f, 0.09f) || Capsule(x, y, -0.9f, -0.4f, -0.35f, -0.4f, 0.09f), 128);
+
         public static Sprite Share => Build("i_share", 128, (x, y) =>
             Capsule(x, y, -0.55f, 0f, 0.55f, 0.6f, 0.1f) || Capsule(x, y, -0.55f, 0f, 0.55f, -0.6f, 0.1f) ||
             Node(x, y, -0.55f, 0f) || Node(x, y, 0.55f, 0.6f) || Node(x, y, 0.55f, -0.6f), 128);
