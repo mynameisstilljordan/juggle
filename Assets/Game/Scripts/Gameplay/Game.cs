@@ -97,7 +97,7 @@ namespace Juggle
                     if (ball == null) return;
                     Fx.Burst(ball.transform.position, World.Fg, 10, 3f, 0.14f);
                     Fx.Ring(ball.transform.position, World.Fg, 0.6f, 2f, 0.35f);
-                    Sfx.Play(Snd.Pop, 1.2f + UnityEngine.Random.value * 0.2f, 0.5f);
+                    Sfx.Pop(UnityEngine.Random.Range(4, 10), 0.5f);
                     Destroy(ball.gameObject);
                 }, true, this);
                 delay += 0.07f;
@@ -169,8 +169,7 @@ namespace Juggle
             bool split = Score % PointsPerBall == 0;
 
             Color fg = World.Fg;
-            // The pitch climbs through each set of ten and resolves on the split.
-            Sfx.Play(Snd.Pop, 0.95f + (Score - 1) % PointsPerBall * 0.02f + UnityEngine.Random.Range(-0.01f, 0.01f));
+            Sfx.Pop((Score - 1) % PointsPerBall);
             Haptics.Play(Haptics.Strength.Tick);
             Fx.Burst(pos + Vector2.down * Ball.Radius * 0.6f, fg, 7, 3f, 0.1f);
             Fx.Ring(pos, Pal(fg, 0.5f), 0.9f, 1.9f, 0.3f);

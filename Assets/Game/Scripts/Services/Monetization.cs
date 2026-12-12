@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
+using Juggle;
 using Unity.Services.Core;
 using UnityEngine;
 using UnityEngine.Purchasing;
@@ -52,6 +53,8 @@ public class Monetization : MonoBehaviour
     RewardedAd _rewarded;
     StoreController _store;
     Product _removeAdsProduct;
+    bool _connecting;   // one store connection attempt at a time
+    bool _buying;       // the player pressed Remove Ads and is waiting on something
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Bootstrap()
@@ -65,7 +68,7 @@ public class Monetization : MonoBehaviour
     void Start()
     {
         GatherConsent();
-        ConnectStore();
+        OpenStore();
     }
 
     void Update()
@@ -243,8 +246,9 @@ public class Monetization : MonoBehaviour
 
     // ---------------------------------------------------------------- store
 
-    async void ConnectStore()
+    async void OpenStore()
     {
+        _connecting = true;
         try
         {
             await UnityServices.InitializeAsync();
@@ -256,23 +260,39 @@ public class Monetization : MonoBehaviour
 
         _store = UnityIAPServices.StoreController();
         _store.OnProductsFetched += OnProductsFetched;
-        _store.OnProductsFetchFailed += failure => Debug.LogWarning("Product fetch failed: " + failure.FailureReason);
+        _store.OnProductsFetchFailed += failure => StoreFailed("Product fetch failed: " + failure.FailureReason);
         _store.OnPurchasesFetched += OnPurchasesFetched;
+        _store.OnPurchasesFetchFailed += failure => Debug.LogWarning("Purchase fetch failed: " + failure.message);
         _store.OnPurchasePending += OnPurchasePending;
+        _store.OnPurchaseConfirmed += _ => { };
+        _store.OnPurchaseDeferred += _ =>
+        {
+            _buying = false;
+            Toast.Show("PAYMENT PENDING");
+        };
         _store.OnPurchaseFailed += failed =>
         {
             Debug.Log("Purchase not completed: " + failed.FailureReason + " " + failed.Details);
+            if (_buying && failed.FailureReason != PurchaseFailureReason.UserCancelled) Toast.Show("PURCHASE DIDN'T GO THROUGH");
+            _buying = false;
             NotifyChanged();
         };
-        _store.OnStoreDisconnected += failure => Debug.LogWarning("Store disconnected: " + failure.Message);
+        _store.OnStoreConnected += () => { };
+        _store.OnStoreDisconnected += failure => StoreFailed("Store disconnected: " + failure.Message);
 
+        ConnectStore();
+    }
+
+    async void ConnectStore()
+    {
+        _connecting = true;
         try
         {
             await _store.Connect();
         }
         catch (Exception e)
         {
-            Debug.LogWarning("Store connection failed: " + e.Message);
+            StoreFailed("Store connection failed: " + e.Message);
             return;
         }
 
@@ -282,11 +302,23 @@ public class Monetization : MonoBehaviour
         });
     }
 
+    void StoreFailed(string why)
+    {
+        Debug.LogWarning(why);
+        _connecting = false;
+        if (_buying) Toast.Show("CAN'T REACH THE STORE");
+        _buying = false;
+    }
+
     void OnProductsFetched(List<Product> products)
     {
+        _connecting = false;
         _removeAdsProduct = products.Find(p => p.definition?.id == RemoveAdsProductId);
         _store.FetchPurchases(); // restores Remove Ads on reinstall or a new device
         NotifyChanged();
+        if (!_buying) return;
+        if (CanBuyRemoveAds) _store.PurchaseProduct(_removeAdsProduct);
+        else StoreFailed("Remove Ads isn't available in the store.");
     }
 
     void OnPurchasesFetched(Orders orders)
@@ -303,9 +335,18 @@ public class Monetization : MonoBehaviour
         _store.ConfirmPurchase(order);
     }
 
+    /// <summary>Buys Remove Ads, connecting to the store first if that failed earlier.</summary>
     public void BuyRemoveAds()
     {
-        if (CanBuyRemoveAds) _store.PurchaseProduct(_removeAdsProduct);
+        if (AdsRemoved) return;
+        _buying = true;
+        if (CanBuyRemoveAds)
+        {
+            _store.PurchaseProduct(_removeAdsProduct);
+            return;
+        }
+        Toast.Show("CONNECTING TO THE STORE");
+        if (!_connecting && _store != null) ConnectStore();
     }
 
     static bool ContainsRemoveAds(Order order)
@@ -323,6 +364,8 @@ public class Monetization : MonoBehaviour
         PlayerPrefs.SetInt(AdsRemovedKey, 1);
         PlayerPrefs.Save();
         DestroyInterstitial();
+        if (_buying) Toast.Show("THANK YOU! ADS REMOVED");
+        _buying = false;
         NotifyChanged();
     }
 }

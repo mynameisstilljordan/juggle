@@ -64,7 +64,7 @@ namespace Juggle
             _ripple = _rippleImg.rectTransform;
             _ripple.Place(0.5f, 0.5f, 0f, 0f, 100f, 100f);
             _play = UI.Button(Rt, 100f, 100f, UI.Shape.Circle, null, Art.Play, Play);
-            _play.Sound = Snd.Pop;
+            _play.Sound = Snd.Split;
             _ball = _play.Rt();
             _ball.Place(0.5f, 0.5f, 0f, 0f, 100f, 100f);
         }
@@ -381,6 +381,9 @@ namespace Juggle
             });
 
             AnimateProgress(r.TotalBefore, r.TotalAfter, 0.6f);
+
+            // Once the celebration has played out, and only if they're still here.
+            if (Rating.IsDue(r)) Tween.Delay(2.8f, () => { if (Visible && _r == r) Rating.Ask(); }, true, this);
         }
 
         /// <summary>Fills the bar from one total to another, celebrating any unlock on the way.</summary>

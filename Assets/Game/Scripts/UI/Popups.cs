@@ -84,7 +84,7 @@ namespace Juggle
         readonly RectTransform[] _knobs = new RectTransform[Rows];
         readonly Tint[] _tracks = new Tint[Rows];
         readonly Tint[] _knobTints = new Tint[Rows];
-        Pressable _removeAds, _privacy;
+        Pressable _removeAds;
 
         protected override void BuildCard()
         {
@@ -117,8 +117,8 @@ namespace Juggle
 
             _removeAds = UI.Button(Card, 680f, 140f, UI.Shape.Pill, "REMOVE ADS", Art.Shield, () => Monetization.Instance?.BuyRemoveAds(), false, 48f);
             _removeAds.Rt().Place(0.5f, 0f, 0f, 345f, 680f, 136f);
-            _privacy = UI.Button(Card, 680f, 120f, UI.Shape.Pill, "PRIVACY OPTIONS", null, () => Monetization.Instance?.OpenPrivacy(), true, 40f);
-            _privacy.Rt().Place(0.5f, 0f, 0f, 193f, 680f, 116f);
+            UI.Button(Card, 330f, 116f, UI.Shape.Pill, "RATE", null, Rating.OpenListing, true, 40f).Rt().Place(0.5f, 0f, -175f, 193f, 330f, 116f);
+            UI.Button(Card, 330f, 116f, UI.Shape.Pill, "PRIVACY", null, () => Monetization.Instance?.OpenPrivacy(), true, 40f).Rt().Place(0.5f, 0f, 175f, 193f, 330f, 116f);
 
             var ver = UI.Text(Card, "v" + Application.version, 28f, Ink.Fg, 0.75f);
             ver.rectTransform.Place(0.5f, 0f, 0f, 82f, 400f, 50f);
@@ -154,8 +154,7 @@ namespace Juggle
             var m = Monetization.Instance;
             bool removed = m != null && m.AdsRemoved;
             _removeAds.Label.text = removed ? "ADS REMOVED" : m != null && !string.IsNullOrEmpty(m.RemoveAdsPrice) ? "REMOVE ADS  " + m.RemoveAdsPrice : "REMOVE ADS";
-            _removeAds.Interactable = !removed && m != null && m.CanBuyRemoveAds;
-            _privacy.gameObject.SetActive(m != null && m.PrivacyOptionsRequired);
+            _removeAds.Interactable = !removed;
         }
 
         void OnEnable() => Monetization.Changed += OnMonetization;
