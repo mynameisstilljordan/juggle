@@ -17,6 +17,8 @@ namespace Juggle
         PauseModal _pause;
         StatsModal _stats;
         SettingsModal _settings;
+        ContinueModal _continue;
+        StreakModal _streak;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -43,6 +45,7 @@ namespace Juggle
             Fx.Init(UI.Font);
             Game.Create();
             Game.I.Ended += OnEnded;
+            Game.I.ContinueOffered += () => _continue.Show();
 
             _home = View.Make<HomeScreen>();
             _hud = View.Make<HudScreen>();
@@ -51,6 +54,8 @@ namespace Juggle
             _pause = View.Make<PauseModal>();
             _stats = View.Make<StatsModal>();
             _settings = View.Make<SettingsModal>();
+            _continue = View.Make<ContinueModal>();
+            _streak = View.Make<StreakModal>();
 
             world.SetTheme(Themes.Current, 0f);
         }
@@ -63,6 +68,7 @@ namespace Juggle
         {
             _home.Hide(instant); _hud.Hide(instant); _results.Hide(instant); _themes.Hide(instant);
             _pause.Hide(instant); _stats.Hide(instant); _settings.Hide(instant);
+            _continue.Hide(instant); _streak.Hide(instant);
         }
 
         public void GoHome()
@@ -90,6 +96,7 @@ namespace Juggle
 
         public void OpenStats() => _stats.Show();
         public void OpenSettings() => _settings.Show();
+        public void OpenStreak() => _streak.Show();
 
         // ---------------------------------------------------------------- in game
 
@@ -111,6 +118,18 @@ namespace Juggle
             _pause.Hide();
             Juice.Paused = false;
             GoHome();
+        }
+
+        public void AcceptContinue()
+        {
+            _continue.Hide();
+            Game.I.Continue();
+        }
+
+        public void DeclineContinue()
+        {
+            _continue.Hide();
+            Game.I.Finish();
         }
 
         void OnEnded(GameResult r)
@@ -147,6 +166,8 @@ namespace Juggle
             if (Monetization.Instance != null && Monetization.Instance.ShowingAd) return;
             if (_settings.Visible) { _settings.Hide(); return; }
             if (_stats.Visible) { _stats.Hide(); return; }
+            if (_streak.Visible) { _streak.Hide(); return; }
+            if (_continue.Visible) { _continue.Decline(); return; }
             if (_pause.Visible) { Resume(); return; }
             if (_themes.Visible) { _themes.Back(); return; }
             if (_results.Visible) { LeaveResults(false); return; }

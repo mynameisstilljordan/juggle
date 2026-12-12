@@ -20,7 +20,7 @@ public class Monetization : MonoBehaviour
 {
     // Editor and development builds use Google's public test units, so testing can
     // never count as invalid clicks on the real account.
-static bool UseTestAds => Application.isEditor || Debug.isDebugBuild;
+    static bool UseTestAds => Application.isEditor || Debug.isDebugBuild;
     static string InterstitialUnitId => UseTestAds ? "ca-app-pub-3940256099942544/1033173712" : "ca-app-pub-8559921247440230/9308502121";
     static string RewardedUnitId => UseTestAds ? "ca-app-pub-3940256099942544/5224354917" : "ca-app-pub-8559921247440230/7349672751";
 

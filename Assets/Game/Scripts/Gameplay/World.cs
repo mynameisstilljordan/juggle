@@ -36,6 +36,11 @@ namespace Juggle
 
         public PhysicsMaterial2D BallMaterial { get; private set; }
 
+        /// <summary>Flips ball and background colours under whatever it draws.</summary>
+        public Material Negate { get; private set; }
+        public const int BallLayer = 8;
+        static readonly int SumPos = Shader.PropertyToID("_JuggleSumPos"), SumNeg = Shader.PropertyToID("_JuggleSumNeg");
+
         EdgeCollider2D _walls;
         SpriteRenderer _flash;
         readonly List<(Transform t, SpriteRenderer r, float speed, float phase, float alpha)> _motes = new List<(Transform, SpriteRenderer, float, float, float)>();
@@ -65,6 +70,10 @@ namespace Juggle
 
             // The original ball material.
             BallMaterial = new PhysicsMaterial2D("ball") { bounciness = 0.5f, friction = 0f };
+
+            // Balls pass through each other, like the original: it feels like juggling.
+            Physics2D.IgnoreLayerCollision(BallLayer, BallLayer, true);
+            Negate = new Material(Resources.Load<Shader>("Shaders/JuggleNegate"));
 
             // Soft motes drifting upward, like the original menu's particles.
             for (int i = 0; i < 16; i++)
@@ -133,6 +142,11 @@ namespace Juggle
             Fg = fg;
             ColorVersion++;
             Cam.backgroundColor = bg;
+
+            // For the negate shader: bg + fg - 1, split by sign.
+            Vector4 sum = (Vector4)bg + (Vector4)fg - Vector4.one;
+            Shader.SetGlobalVector(SumPos, Vector4.Max(sum, Vector4.zero));
+            Shader.SetGlobalVector(SumNeg, Vector4.Max(-sum, Vector4.zero));
         }
 
         // ---------------------------------------------------------------- effects

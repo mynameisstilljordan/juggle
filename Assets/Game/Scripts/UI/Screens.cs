@@ -18,7 +18,7 @@ namespace Juggle
         TextMeshProUGUI _best, _progress;
         RectTransform _barFill;
         Image _rippleImg;
-        Pressable _play;
+        Pressable _play, _streak;
         bool _starting;
         float _rippleT;
 
@@ -56,6 +56,9 @@ namespace Juggle
             Tile(0f, Art.Stats, "STATS", () => App.I.OpenStats());
             Tile(280f, Art.Gear, "SETTINGS", () => App.I.OpenSettings());
 
+            _streak = UI.Button(_chrome, 190f, 96f, UI.Shape.Pill, "0", Art.Flame, () => App.I.OpenStreak(), true, 46f);
+            _streak.Rt().Place(1f, 1f, -130f, -90f, 190f, 96f);
+
             // The ball (and its idle ripple)
             _rippleImg = UI.Img(Rt, Art.ThinRing, Ink.Fg, 0f, "ripple");
             _ripple = _rippleImg.rectTransform;
@@ -90,6 +93,12 @@ namespace Juggle
             _play.Interactable = true;
             _chromeGroup.alpha = 1f;
             _best.text = Prefs.Best > 0 ? "BEST  " + Prefs.Best : "";
+
+            _streak.Label.text = Streak.Count.ToString();
+            float lit = Streak.DoneToday ? 1f : 0.6f;   // dim until today's game is played
+            _streak.Label.GetComponent<Tint>().Alpha = lit;
+            _streak.IconImage.GetComponent<Tint>().Alpha = lit;
+            _streak.Shape.GetComponent<Tint>().Alpha = lit;
 
             int total = Prefs.TotalScore;
             int next = Themes.NextLocked(total);
@@ -168,7 +177,7 @@ namespace Juggle
 
     public sealed class HudScreen : View
     {
-        TextMeshProUGUI _score, _newBest, _tip;
+        TextMeshProUGUI _score, _newBest, _tip, _count;
         RectTransform _scoreRt;
 
         protected override void Build()
@@ -176,17 +185,27 @@ namespace Juggle
             var pause = UI.Button(Rt, 110f, 110f, UI.Shape.Circle, null, Art.Pause, () => App.I.Pause(), true);
             pause.Rt().Place(0f, 1f, 90f, -90f, 110f, 110f);
 
-            // Faint, so balls stay readable when they cross it.
-            _score = UI.Text(Rt, "0", 230f, Ink.Fg, 0.38f);
+            // Drawn behind the balls: they flip its colours as they pass over.
+            var behind = UI.Node("behind", Rt);
+            UI.Fill(behind);
+            var canvas = behind.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = Ball.BehindOrder;
+            canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.TexCoord2 | AdditionalCanvasShaderChannels.TexCoord3;
+
+            _score = UI.Text(behind, "0", 230f, Ink.Fg, 0.6f);
             _scoreRt = _score.rectTransform.Place(0.5f, 0.5f, 0f, 560f, 900f, 280f);
 
-            _newBest = UI.Text(Rt, "NEW BEST!", 46f, Ink.Fg, 0.9f);
+            _newBest = UI.Text(behind, "NEW BEST!", 46f, Ink.Fg, 0.9f);
             _newBest.rectTransform.Place(0.5f, 0.5f, 0f, 400f, 800f, 70f);
             _newBest.gameObject.AddComponent<Wave>();
 
-            _tip = UI.Text(Rt, "TAP THE BALL", 50f, Ink.Fg, 0.9f);
+            _tip = UI.Text(behind, "TAP THE BALL", 50f, Ink.Fg, 0.9f);
             _tip.rectTransform.Place(0.5f, 0.5f, 0f, -420f, 900f, 80f);
             _tip.gameObject.AddComponent<Wave>();
+
+            _count = UI.Text(Rt, "", 300f);
+            _count.rectTransform.Place(0.5f, 0.5f, 0f, -330f, 900f, 380f);
         }
 
         void OnEnable()
@@ -194,6 +213,7 @@ namespace Juggle
             if (Game.I == null) return;
             Game.I.Scored += OnScored;
             Game.I.BestBeaten += OnBestBeaten;
+            Game.I.Countdown += OnCountdown;
         }
 
         void OnDisable()
@@ -201,12 +221,23 @@ namespace Juggle
             if (Game.I == null) return;
             Game.I.Scored -= OnScored;
             Game.I.BestBeaten -= OnBestBeaten;
+            Game.I.Countdown -= OnCountdown;
+        }
+
+        /// <summary>3, 2, 1 before a continued run.</summary>
+        void OnCountdown(int n)
+        {
+            _count.gameObject.SetActive(n > 0);
+            if (n <= 0) return;
+            _count.text = n.ToString();
+            PopIn(_count.transform, 0f, 0.3f);
         }
 
         protected override void OnShow()
         {
             _score.text = "0";
             _newBest.gameObject.SetActive(false);
+            _count.gameObject.SetActive(false);
             _tip.gameObject.SetActive(true);
             PopIn(_tip.transform, 0.3f);
             PopIn(_scoreRt, 0.1f);
@@ -232,7 +263,7 @@ namespace Juggle
     public sealed class ResultsScreen : View
     {
         TextMeshProUGUI _title, _score, _best, _caption, _name, _barText;
-        RectTransform _panel, _barFill, _swatch, _use, _double, _home, _again;
+        RectTransform _panel, _barFill, _swatch, _use, _double, _home, _share, _again;
         Image _swatchOuter, _swatchInner;
         TextMeshProUGUI _swatchMark;
         Pressable _doubleBtn;
@@ -255,7 +286,10 @@ namespace Juggle
             _score = UI.Text(Rt, "0", 250f);
             _score.rectTransform.Place(0.5f, 1f, 0f, -620f, 900f, 280f);
             _best = UI.Text(Rt, "", 50f, Ink.Fg, 0.9f);
-            _best.rectTransform.Place(0.5f, 1f, 0f, -790f, 900f, 70f);
+            _best.rectTransform.Place(0.5f, 1f, 0f, -790f, 940f, 70f);
+            _best.enableAutoSizing = true;
+            _best.fontSizeMin = 30f;
+            _best.fontSizeMax = 50f;
 
             // Theme progress panel
             _panel = UI.Node("themePanel", Rt).Place(0.5f, 0.5f, 0f, -80f, 900f, 420f);
@@ -297,9 +331,11 @@ namespace Juggle
             _double = _doubleBtn.Rt().Place(0.5f, 0f, 0f, 460f, 820f, 130f);
 
             var home = UI.Button(Rt, 170f, 170f, UI.Shape.Circle, null, Art.Home, () => App.I.LeaveResults(false), true);
-            _home = home.Rt().Place(0.5f, 0f, -310f, 230f, 170f, 170f);
-            var again = UI.Button(Rt, 540f, 170f, UI.Shape.Pill, "PLAY AGAIN", Art.Retry, () => App.I.LeaveResults(true), false, 56f);
-            _again = again.Rt().Place(0.5f, 0f, 90f, 230f, 540f, 170f);
+            _home = home.Rt().Place(0.5f, 0f, -350f, 230f, 170f, 170f);
+            var share = UI.Button(Rt, 170f, 170f, UI.Shape.Circle, null, Art.Share, () => ShareCard.Share(_r.Score, _r.NewBest), true);
+            _share = share.Rt().Place(0.5f, 0f, -160f, 230f, 170f, 170f);
+            var again = UI.Button(Rt, 490f, 170f, UI.Shape.Pill, "PLAY AGAIN", Art.Retry, () => App.I.LeaveResults(true), false, 54f);
+            _again = again.Rt().Place(0.5f, 0f, 190f, 230f, 490f, 170f);
         }
 
         public void Open(GameResult r)
@@ -309,7 +345,17 @@ namespace Juggle
             Show();
 
             _title.text = r.NewBest && r.Score > 0 ? "NEW BEST!" : "GAME OVER";
-            _best.text = "BEST  " + Mathf.Max(Prefs.Best, r.Score);
+            string near = r.NewBest ? null : Game.NearMiss(r.Score, r.PreviousBest);
+            _best.text = near ?? "BEST  " + Mathf.Max(Prefs.Best, r.Score);
+            if (near != null) PopIn(_best.transform, 1.1f, 0f);
+            else _best.transform.localScale = Vector3.one;
+            if (r.StreakBonus > 0)
+                Tween.Delay(0.5f, () => { if (Visible) Toast.Show("DAY " + Streak.Count + " STREAK!  +" + r.StreakBonus + " JUGGLES", -130f, 3f); }, true, this);
+
+            // Taps meant for the ball shouldn't press buttons that just appeared.
+            Group.blocksRaycasts = false;
+            Tween.Delay(0.4f, () => { if (Visible) Group.blocksRaycasts = true; }, true, this);
+            _doubleBtn.Interactable = true;
             _doubleBtn.Label.text = "DOUBLE YOUR " + r.Score + " JUGGLES";
             bool canDouble = r.Score > 0 && Themes.NextLocked(r.TotalAfter) >= 0 && Monetization.Instance != null
                              && (Monetization.Instance.RewardedReady || Application.isEditor);
@@ -319,6 +365,7 @@ namespace Juggle
             PopIn(_panel, 0.25f, 0.8f);
             if (canDouble) PopIn(_double, 0.45f, 0.6f);
             PopIn(_home, 0.35f, 0.4f);
+            PopIn(_share, 0.38f, 0.4f);
             PopIn(_again, 0.4f, 0.4f);
 
             // Score counts up.

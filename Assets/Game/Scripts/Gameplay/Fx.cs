@@ -53,7 +53,7 @@ namespace Juggle
             return r;
         }
 
-        void Spawn(Vector2 pos, Vector2 vel, float size, Color color, float life, float gravity, float drag, int order = 5)
+        void Spawn(Vector2 pos, Vector2 vel, float size, Color color, float life, float gravity, float drag, int order = 3)
         {
             if (_live.Count > 300) return;
             var r = Get(Art.Circle, order);

@@ -224,11 +224,17 @@ namespace Juggle
         }, 128);
 
         public static Sprite Flame => Build("i_flame", 128, (x, y) =>
+            (Tongue(x, y, 0.05f, -0.97f, 0.97f, 0.7f, 0.2f) || Tongue(x, y, -0.36f, -0.8f, 0.42f, 0.36f, -0.12f))
+            && !Tongue(x, y, 0.04f, -0.8f, 0.08f, 0.3f, 0.07f), 128);
+
+        /// <summary>A teardrop from y0 (round) to y1 (pointed), its tip leaning sideways.</summary>
+        static bool Tongue(float x, float y, float cx, float y0, float y1, float halfWidth, float lean)
         {
-            float yy = (y + 1f) * 0.5f;                     // 0 bottom .. 1 top
-            float w = Mathf.Sin(Mathf.Clamp01(yy) * Mathf.PI * 0.95f) * (1f - yy * 0.55f) * 0.95f;
-            return Mathf.Abs(x + Mathf.Sin(yy * 3f) * 0.12f * yy) < w && yy < 0.98f;
-        }, 128);
+            float t = (y - y0) / (y1 - y0);
+            if (t <= 0f || t >= 1f) return false;
+            float w = halfWidth * 2.6f * Mathf.Sqrt(t) * (1f - t);
+            return Mathf.Abs(x - cx - lean * Mathf.Sin(t * Mathf.PI * 1.5f) * -t) < w;
+        }
 
         public static Sprite Sound => Build("i_sound", 128, (x, y) =>
         {
@@ -292,6 +298,14 @@ namespace Juggle
 
         /// <summary>Dizzy X eye.</summary>
         public static Sprite EyeX => Build("eye_x", 64, (x, y) => Capsule(x, y, -0.6f, -0.6f, 0.6f, 0.6f, 0.22f) || Capsule(x, y, -0.6f, 0.6f, 0.6f, -0.6f, 0.22f), 64);
+
+        /// <summary>A circle that stays crisp at share-card size.</summary>
+        public static Sprite BigCircle => Build("circle_big", 512, (x, y) => x * x + y * y <= 1f, 512);
+
+        public static Sprite Share => Build("i_share", 128, (x, y) =>
+            Capsule(x, y, -0.55f, 0f, 0.55f, 0.6f, 0.1f) || Capsule(x, y, -0.55f, 0f, 0.55f, -0.6f, 0.1f) ||
+            Node(x, y, -0.55f, 0f) || Node(x, y, 0.55f, 0.6f) || Node(x, y, 0.55f, -0.6f), 128);
+        static bool Node(float x, float y, float cx, float cy) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < 0.085f;
 
         public static Sprite Next => Build("i_next", 128, (x, y) => Capsule(x, y, -0.25f, 0.65f, 0.4f, 0f, 0.17f) || Capsule(x, y, 0.4f, 0f, -0.25f, -0.65f, 0.17f), 128);
 

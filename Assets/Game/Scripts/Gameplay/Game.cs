@@ -10,6 +10,7 @@ namespace Juggle
         public int Score, PreviousBest, TotalBefore, TotalAfter;
         public bool NewBest;
         public int UnlockedBefore, UnlockedAfter;
+        public int StreakBonus;   // juggles added by today's streak, if this run claimed it
     }
 
     /// <summary>
@@ -25,7 +26,7 @@ namespace Juggle
         const float UpKick = 200f * 0.02f / 0.7f;
         const int PointsPerBall = 10;
 
-        public enum Mode { Idle, Playing, Over }
+        public enum Mode { Idle, Playing, Over, Ready }
         public Mode State { get; private set; } = Mode.Idle;
         public int Score { get; private set; }
         public bool Playing => State == Mode.Playing;
@@ -35,9 +36,15 @@ namespace Juggle
         /// <summary>Fired once when the score passes the previous best.</summary>
         public event Action BestBeaten;
         public event Action<GameResult> Ended;
+        /// <summary>A rewarded second chance is available. Answer with Continue or Finish.</summary>
+        public event Action ContinueOffered;
+        /// <summary>3, 2, 1, then 0 (go) before a continued run resumes.</summary>
+        public event Action<int> Countdown;
 
         readonly List<Ball> _balls = new List<Ball>();
-        int _bestAtStart;
+        int _bestAtStart, _totalAtStart, _committed;
+        bool _continued, _counted;
+        const int MinScoreToContinue = 5;
         bool _beatBest;
         int _gen;
 
@@ -57,6 +64,9 @@ namespace Juggle
             Clear();
             State = Mode.Playing;
             _bestAtStart = Prefs.Best;
+            _totalAtStart = Prefs.TotalScore;
+            _committed = 0;
+            _continued = _counted = false;
             var b = Ball.Spawn(Vector2.zero, Vector2.zero, transform);
             b.Pop(true);
             _balls.Add(b);
@@ -218,27 +228,122 @@ namespace Juggle
             Fx.Puff(at, Vector2.up, World.Fg, 10);
             Fx.Ring(at, World.Fg, 0.5f, 3f, 0.5f);
 
-            var r = new GameResult
+            Commit();
+
+            int gen = _gen;
+            Tween.Delay(0.75f, () =>
+            {
+                if (gen != _gen) return;
+                if (CanContinue)
+                {
+                    foreach (var left in _balls) left.Body.simulated = false;   // hold the rest where they are
+                    ContinueOffered?.Invoke();
+                }
+                else Finish();
+            }, true, this);
+        }
+
+        /// <summary>Saves whatever part of the score isn't saved yet, so closing the app never loses a run.</summary>
+        void Commit()
+        {
+            int add = Score - _committed;
+            _committed = Score;
+            if (Score > Prefs.Best) Prefs.Best = Score;
+            Prefs.Juggles += add;
+            Prefs.TotalScore += add;
+            if (!_counted) { _counted = true; Prefs.GamesPlayed++; }
+            Prefs.Save();
+        }
+
+        // ================================================================ second chance
+
+        bool CanContinue => !_continued && Score >= MinScoreToContinue
+            && (Application.isEditor || (Monetization.Instance != null && Monetization.Instance.RewardedReady));
+
+        /// <summary>Brings every ball back up, counts down, and carries on with the same score.</summary>
+        public void Continue()
+        {
+            if (State != Mode.Over || _continued) return;
+            _continued = true;
+            State = Mode.Ready;
+
+            var back = Ball.Spawn(new Vector2(0f, World.I.Bottom - 1f), Vector2.zero, transform);
+            back.Body.simulated = false;
+            _balls.Add(back);
+
+            // Spread them out, at different heights, so they don't all come down together.
+            int n = _balls.Count;
+            float half = World.I.Right * 0.7f;
+            for (int i = 0; i < n; i++)
+            {
+                var ball = _balls[i];
+                Vector3 from = ball.transform.position;
+                var to = new Vector3(n == 1 ? 0f : Mathf.Lerp(-half, half, i / (n - 1f)), n == 1 ? 0.5f : Height(i, n) * 2.8f, 0f);
+                Tween.Run((ball, 3), ball, 0.6f, k => ball.transform.position = Vector3.LerpUnclamped(from, to, k), Ease.OutBack, i * 0.04f, null, true);
+            }
+
+            int gen = _gen;
+            for (int c = 3; c >= 0; c--)
+            {
+                int count = c;
+                Tween.Delay(0.7f + (3 - c) * 0.6f, () =>
+                {
+                    if (gen != _gen) return;
+                    Countdown?.Invoke(count);
+                    if (count == 0) Release();
+                    else Sfx.Play(Snd.Tick, 1f + (3 - count) * 0.15f);
+                }, true, this);
+            }
+        }
+
+        static float Height(int i, int n) => i * 2 % n / (float)n + (n % 2 == 0 && i * 2 >= n ? 1f / n : 0f);
+
+        void Release()
+        {
+            State = Mode.Playing;
+            for (int i = 0; i < _balls.Count; i++)
+            {
+                var b = _balls[i];
+                b.Body.simulated = true;
+                b.ClearTrail();
+                b.Kick(new Vector2(0f, UpKick * (0.35f + 0.5f * Height(i, _balls.Count))));
+            }
+            Sfx.Play(Snd.Split);
+            Haptics.Play(Haptics.Strength.Click);
+        }
+
+        /// <summary>Ends the run for good and reports the result.</summary>
+        public void Finish()
+        {
+            if (State != Mode.Over) return;
+            State = Mode.Idle;
+
+            int bonus = Score > 0 ? Streak.Claim() : 0;
+            if (bonus > 0) { Prefs.TotalScore += bonus; Prefs.Save(); }
+            Monetization.Instance?.RecordGamePlayed();
+
+            Ended?.Invoke(new GameResult
             {
                 Score = Score,
                 PreviousBest = _bestAtStart,
                 NewBest = Score > _bestAtStart,
-                TotalBefore = Prefs.TotalScore,
-            };
-            r.TotalAfter = r.TotalBefore + Score;
-            r.UnlockedBefore = Themes.UnlockedCount(r.TotalBefore);
-            r.UnlockedAfter = Themes.UnlockedCount(r.TotalAfter);
-
-            if (r.NewBest) Prefs.Best = Score;
-            Prefs.Juggles += Score;
-            Prefs.TotalScore = r.TotalAfter;
-            Prefs.GamesPlayed++;
-            Prefs.Save();
-            Monetization.Instance?.RecordGamePlayed();
-
-            int gen = _gen;
-            Tween.Delay(0.75f, () => { if (gen == _gen) Ended?.Invoke(r); }, true, this);
+                TotalBefore = _totalAtStart,
+                TotalAfter = Prefs.TotalScore,
+                UnlockedBefore = Themes.UnlockedCount(_totalAtStart),
+                UnlockedAfter = Themes.UnlockedCount(Prefs.TotalScore),
+                StreakBonus = bonus,
+            });
         }
+
+        /// <summary>"Only 2 away from your best", or null when it wasn't close.</summary>
+        public static string NearMiss(int score, int best)
+        {
+            int gap = best - score;
+            if (best <= 0 || gap < 0 || gap > Mathf.Max(3, best / 7)) return null;
+            return gap == 0 ? "SO CLOSE! YOU TIED YOUR BEST" : "ONLY " + gap + " AWAY FROM YOUR BEST!";
+        }
+
+        public int PreviousBest => _bestAtStart;
 
         /// <summary>The rewarded "double your juggles": counts this run's score again.</summary>
         public static void DoubleJuggles(GameResult r)

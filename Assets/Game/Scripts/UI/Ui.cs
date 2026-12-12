@@ -558,7 +558,7 @@ namespace Juggle
         static TextMeshProUGUI _text;
         static RectTransform _bg;
 
-        public static void Show(string message)
+        public static void Show(string message, float y = -260f, float seconds = 1.8f)
         {
             if (_bg == null)
             {
@@ -569,12 +569,12 @@ namespace Juggle
             _bg.SetAsLastSibling();
             _text.text = message;
             float w = _text.GetPreferredValues(message).x + 110f;
-            _bg.Place(0.5f, 1f, 0f, -260f, Mathf.Min(w, 1000f), 100f);
+            _bg.Place(0.5f, 1f, 0f, y, Mathf.Min(w, 1000f), 100f);
             _bg.gameObject.SetActive(true);
             _bg.localScale = Vector3.one * 0.6f;
             _bg.ScaleTo(Vector3.one, 0.35f, Ease.OutBack);
             var bg = _bg;
-            Tween.Run((bg, 2), bg, 0.25f, k => bg.localScale = Vector3.one * (1f - k), Ease.InBack, 1.8f, () => bg.gameObject.SetActive(false));
+            Tween.Run((bg, 2), bg, 0.25f, k => bg.localScale = Vector3.one * (1f - k), Ease.InBack, seconds, () => bg.gameObject.SetActive(false));
         }
     }
 }
