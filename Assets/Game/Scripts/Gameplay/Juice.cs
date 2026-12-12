@@ -79,7 +79,7 @@ namespace Juggle
             float t = Time.unscaledTime * 28f;
             var offset = new Vector3(
                 (Mathf.PerlinNoise(_seed, t) - 0.5f) * 2f,
-                (Mathf.PerlinNoise(_seed + 7f, t) - 0.5f) * 2f, 0f) * shake * 0.6f;
+                (Mathf.PerlinNoise(_seed + 7f, t) - 0.5f) * 2f, 0f) * shake * 0.3f;
             float rot = (Mathf.PerlinNoise(_seed + 13f, t) - 0.5f) * 2f * shake * 3f;
             transform.position = _camHome + offset;
             transform.localEulerAngles = new Vector3(0, 0, rot);

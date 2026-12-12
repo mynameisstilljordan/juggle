@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Juggle
 {
     /// <summary>
-    /// Pooled visual effects: particle bursts, shockwave rings, confetti and
-    /// floating text. Particles are plain sprites with simple physics.
+    /// Pooled effects, all flat and drawn in the theme colours: dot bursts,
+    /// expanding rings and floating text.
     /// </summary>
     public sealed class Fx : MonoBehaviour
     {
@@ -15,16 +15,16 @@ namespace Juggle
         struct Particle
         {
             public Transform T; public SpriteRenderer R;
-            public Vector2 Vel; public float Life, MaxLife, Size, Gravity, Drag, Spin, Shrink;
-            public Color Color; public bool Fade;
+            public Vector2 Vel; public float Life, MaxLife, Size, Gravity, Drag;
+            public Color Color;
         }
 
         sealed class FloatText
         {
-            public TextMeshPro Text; public float Life, MaxLife; public Vector3 Vel; public float Scale;
+            public TextMeshPro Text; public float Life, MaxLife; public Vector3 Vel; public float Alpha;
         }
 
-        readonly List<Particle> _live = new List<Particle>(512);
+        readonly List<Particle> _live = new List<Particle>(256);
         readonly Stack<SpriteRenderer> _pool = new Stack<SpriteRenderer>();
         readonly List<FloatText> _texts = new List<FloatText>();
         readonly Stack<TextMeshPro> _textPool = new Stack<TextMeshPro>();
@@ -53,47 +53,44 @@ namespace Juggle
             return r;
         }
 
-        void Spawn(Sprite sprite, Vector2 pos, Vector2 vel, float size, Color color, float life, float gravity = 0f,
-            float drag = 0f, float spin = 0f, bool shrink = true, int order = 25, bool fade = true)
+        void Spawn(Vector2 pos, Vector2 vel, float size, Color color, float life, float gravity, float drag, int order = 5)
         {
-            if (_live.Count > 700) return;
-            var r = Get(sprite, order);
+            if (_live.Count > 300) return;
+            var r = Get(Art.Circle, order);
             r.color = color;
             r.transform.position = new Vector3(pos.x, pos.y, 0);
             r.transform.localScale = Vector3.one * size;
-            r.transform.localRotation = Quaternion.Euler(0, 0, Random.Range(0f, 360f));
-            _live.Add(new Particle { T = r.transform, R = r, Vel = vel, Life = life, MaxLife = life, Size = size, Gravity = gravity, Drag = drag, Spin = spin, Shrink = shrink ? 1f : 0f, Color = color, Fade = fade });
+            _live.Add(new Particle { T = r.transform, R = r, Vel = vel, Life = life, MaxLife = life, Size = size, Gravity = gravity, Drag = drag, Color = color });
         }
 
-        // ---------------------------------------------------------------- effects
-
-        /// <summary>Burst of dots flying out from a juggle.</summary>
-        public static void Burst(Vector2 pos, Color color, int count = 10, float speed = 6f, float size = 0.22f)
+        /// <summary>Dots flying out in every direction.</summary>
+        public static void Burst(Vector2 pos, Color color, int count = 8, float speed = 3.5f, float size = 0.12f)
         {
             if (_i == null) return;
             for (int n = 0; n < count; n++)
             {
-                float a = Random.Range(0f, Mathf.PI * 2f);
-                float s = speed * Random.Range(0.4f, 1f);
-                _i.Spawn(Art.Circle, pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * s, size * Random.Range(0.6f, 1.3f), color, Random.Range(0.3f, 0.55f), -12f, 3f);
+                float a = (n + Random.value * 0.6f) / count * Mathf.PI * 2f;
+                float s = speed * Random.Range(0.55f, 1f);
+                _i.Spawn(pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * s, size * Random.Range(0.6f, 1.2f), color, Random.Range(0.3f, 0.5f), -4f, 4f);
             }
         }
 
-        /// <summary>Downward spray from under a juggled ball: sells the kick.</summary>
-        public static void KickDust(Vector2 pos, Color color)
+        /// <summary>A small fan of dots spraying away from a surface along <paramref name="normal"/>.</summary>
+        public static void Puff(Vector2 pos, Vector2 normal, Color color, int count = 5)
         {
             if (_i == null) return;
-            for (int n = 0; n < 7; n++)
+            float baseA = Mathf.Atan2(normal.y, normal.x);
+            for (int n = 0; n < count; n++)
             {
-                float a = Random.Range(-160f, -20f) * Mathf.Deg2Rad;
-                _i.Spawn(Art.Circle, pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Random.Range(3f, 7f), Random.Range(0.12f, 0.25f), color, Random.Range(0.25f, 0.4f), -6f, 5f);
+                float a = baseA + Random.Range(-1.1f, 1.1f);
+                _i.Spawn(pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Random.Range(1f, 2.6f), Random.Range(0.05f, 0.11f), color, Random.Range(0.2f, 0.35f), 0f, 5f);
             }
         }
 
-        public static void Ring(Vector2 pos, Color color, float fromSize, float toSize, float life = 0.35f, int order = 24)
+        public static void Ring(Vector2 pos, Color color, float fromSize, float toSize, float life = 0.35f)
         {
             if (_i == null) return;
-            var r = _i.Get(Art.ThinRing, order);
+            var r = _i.Get(Art.ThinRing, 4);
             r.color = color;
             r.transform.position = pos;
             r.transform.localScale = Vector3.one * fromSize;
@@ -104,65 +101,8 @@ namespace Juggle
             }, Ease.OutCubic, 0f, () => _i.Recycle(r), false);
         }
 
-        public static void Sparkles(Vector2 pos, Color color, int count = 6, float radius = 0.8f)
-        {
-            if (_i == null) return;
-            for (int n = 0; n < count; n++)
-            {
-                Vector2 p = pos + Random.insideUnitCircle * radius;
-                _i.Spawn(Art.Spark, p, Random.insideUnitCircle * 1.5f + Vector2.up, Random.Range(0.25f, 0.5f), color, Random.Range(0.4f, 0.8f), 0f, 1f, Random.Range(-200f, 200f));
-            }
-        }
-
-        public static void Confetti(Vector2 pos, int count = 60, float speed = 14f)
-        {
-            if (_i == null) return;
-            for (int n = 0; n < count; n++)
-            {
-                float a = Random.Range(40f, 140f) * Mathf.Deg2Rad;
-                Color c = Color.HSVToRGB(Random.value, 0.75f, 1f);
-                _i.Spawn(Art.Square, pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * speed * Random.Range(0.5f, 1.1f), Random.Range(0.18f, 0.32f), c,
-                    Random.Range(1.4f, 2.4f), -14f, 1.2f, Random.Range(-720f, 720f), false, 60);
-            }
-        }
-
-        /// <summary>Big explosion: debris, smoke and a fireball.</summary>
-        public static void Explosion(Vector2 pos)
-        {
-            if (_i == null) return;
-            Ring(pos, new Color(1f, 0.9f, 0.6f, 1f), 0.5f, 9f, 0.45f);
-            Ring(pos, new Color(1f, 0.4f, 0.2f, 0.8f), 0.5f, 6f, 0.6f);
-            for (int n = 0; n < 30; n++)
-            {
-                float a = Random.Range(0f, Mathf.PI * 2f);
-                Color c = Color.Lerp(new Color(1f, 0.85f, 0.3f), new Color(1f, 0.25f, 0.1f), Random.value);
-                _i.Spawn(Art.Circle, pos, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Random.Range(4f, 16f), Random.Range(0.25f, 0.7f), c, Random.Range(0.4f, 0.9f), -8f, 2.5f);
-            }
-            for (int n = 0; n < 12; n++)
-                _i.Spawn(Art.Glow, pos + Random.insideUnitCircle, Random.insideUnitCircle * 2f + Vector2.up * 1.5f, Random.Range(2f, 4f), new Color(0.2f, 0.2f, 0.25f, 0.5f), Random.Range(0.8f, 1.4f), 0f, 1f);
-        }
-
-        /// <summary>Text that pops in, drifts up and fades. Size is in world units.</summary>
-        Material _textMat;
-
-        /// <summary>One shared material: dark outline plus a drop shadow, readable on any theme.</summary>
-        Material TextMaterial()
-        {
-            if (_textMat != null) return _textMat;
-            _textMat = new Material(_font.material) { name = "FloatText" };
-            _textMat.EnableKeyword("OUTLINE_ON");
-            _textMat.SetFloat("_OutlineWidth", 0.24f);
-            _textMat.SetColor("_OutlineColor", new Color(0.12f, 0.06f, 0.18f, 0.85f));
-            _textMat.SetFloat("_FaceDilate", 0.2f);
-            _textMat.EnableKeyword("UNDERLAY_ON");
-            _textMat.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.35f));
-            _textMat.SetFloat("_UnderlayOffsetY", -0.8f);
-            _textMat.SetFloat("_UnderlayDilate", 0.3f);
-            _textMat.SetFloat("_UnderlaySoftness", 0.2f);
-            return _textMat;
-        }
-
-        public static void Text(Vector2 pos, string text, Color color, float size = 1f, float life = 0.8f, float rise = 2.2f)
+        /// <summary>Flat text that pops in, drifts up and fades. Size 1 is about half a ball tall.</summary>
+        public static void Text(Vector2 pos, string text, Color color, float size = 1f, float life = 0.8f, float rise = 1.2f)
         {
             if (_i == null) return;
             TextMeshPro t;
@@ -175,23 +115,20 @@ namespace Juggle
                 t.font = _i._font;
                 t.alignment = TextAlignmentOptions.Center;
                 t.textWrappingMode = TextWrappingModes.NoWrap;
-                t.sortingOrder = 80;
-                t.fontSharedMaterial = _i.TextMaterial();
+                t.sortingOrder = 30;
             }
             t.text = text;
-            t.fontSize = 8f * size;
+            t.fontSize = 4f * size;
             t.color = color;
-            // Keep the whole word on screen.
             if (World.I != null)
             {
-                float half = t.GetPreferredValues(text).x * 0.5f + 0.3f;
+                float half = t.GetPreferredValues(text).x * 0.5f + 0.15f;
                 float lo = World.I.Left + half, hi = World.I.Right - half;
-                pos.x = lo < hi ? Mathf.Clamp(pos.x, lo, hi) : (World.I.Left + World.I.Right) * 0.5f;
+                pos.x = lo < hi ? Mathf.Clamp(pos.x, lo, hi) : 0f;
             }
             t.transform.position = new Vector3(pos.x, pos.y, -1f);
             t.transform.localScale = Vector3.zero;
-            t.transform.localRotation = Quaternion.Euler(0, 0, Random.Range(-8f, 8f));
-            _i._texts.Add(new FloatText { Text = t, Life = life, MaxLife = life, Vel = new Vector3(Random.Range(-0.4f, 0.4f), rise, 0), Scale = 1f });
+            _i._texts.Add(new FloatText { Text = t, Life = life, MaxLife = life, Vel = new Vector3(0f, rise, 0f), Alpha = color.a });
         }
 
         void Recycle(SpriteRenderer r)
@@ -208,19 +145,12 @@ namespace Juggle
             {
                 var p = _live[n];
                 p.Life -= dt;
-                if (p.Life <= 0f)
-                {
-                    Recycle(p.R);
-                    _live.RemoveAt(n);
-                    continue;
-                }
+                if (p.Life <= 0f) { Recycle(p.R); _live.RemoveAt(n); continue; }
                 p.Vel.y += p.Gravity * dt;
                 p.Vel *= 1f / (1f + p.Drag * dt);
                 p.T.position += (Vector3)(p.Vel * dt);
-                if (p.Spin != 0f) p.T.Rotate(0, 0, p.Spin * dt);
                 float k = p.Life / p.MaxLife;
-                if (p.Shrink > 0f) p.T.localScale = Vector3.one * p.Size * Mathf.Lerp(0.2f, 1f, k);
-                if (p.Fade) { var c = p.Color; c.a *= Mathf.Clamp01(k * 2f); p.R.color = c; }
+                p.T.localScale = Vector3.one * p.Size * Mathf.Lerp(0.15f, 1f, k);
                 _live[n] = p;
             }
 
@@ -237,12 +167,12 @@ namespace Juggle
                     continue;
                 }
                 float age = f.MaxLife - f.Life;
-                float pop = age < 0.12f ? Easing.Eval(Ease.OutBack, age / 0.12f) * 1.25f : Mathf.Lerp(1.25f, 1f, Mathf.Clamp01((age - 0.12f) / 0.1f));
+                float pop = age < 0.14f ? Easing.Eval(Ease.OutBack, age / 0.14f) : 1f;
                 f.Text.transform.localScale = Vector3.one * pop;
                 f.Text.transform.position += f.Vel * udt;
-                f.Vel *= 1f - udt * 2.5f;
+                f.Vel *= 1f - udt * 3f;
                 var c = f.Text.color;
-                c.a = Mathf.Clamp01(f.Life / (f.MaxLife * 0.4f));
+                c.a = f.Alpha * Mathf.Clamp01(f.Life / (f.MaxLife * 0.4f));
                 f.Text.color = c;
             }
         }

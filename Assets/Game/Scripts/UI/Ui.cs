@@ -7,33 +7,21 @@ using UnityEngine.UI;
 namespace Juggle
 {
     /// <summary>
-    /// Code-built uGUI kit: canvas, fonts and factory helpers. Every screen is made from
-    /// these, so the whole game shares one look.
+    /// Code-built uGUI kit in the original two-colour style: everything is drawn in the
+    /// theme's background (Bg) or ink (Fg) colour and recolours live with the theme.
     /// </summary>
     public static class UI
     {
-        public static TMP_FontAsset Black, Regular;
-        public static Material BlackShadow;
+        public static TMP_FontAsset Font;
         public static Canvas Canvas;
         public static RectTransform CanvasRt;
         public static RectTransform Root;      // safe-area child; screens go here
         public static Camera Cam;
 
-        public const float RefWidth = 1080f;
-
         public static void Init(Camera cam)
         {
             Cam = cam;
-            Black = Resources.Load<TMP_FontAsset>("Fonts/Poppins-Black SDF");
-            Regular = Resources.Load<TMP_FontAsset>("Fonts/Poppins-Regular SDF");
-
-            BlackShadow = new Material(Black.material) { name = "Black Shadow" };
-            BlackShadow.EnableKeyword("UNDERLAY_ON");
-            BlackShadow.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.28f));
-            BlackShadow.SetFloat("_UnderlayOffsetX", 0f);
-            BlackShadow.SetFloat("_UnderlayOffsetY", -0.75f);
-            BlackShadow.SetFloat("_UnderlaySoftness", 0.15f);
-            BlackShadow.SetFloat("_UnderlayDilate", 0.1f);
+            Font = Resources.Load<TMP_FontAsset>("Fonts/Poppins-Black SDF");
 
             var go = new GameObject("UI", typeof(RectTransform));
             Canvas = go.AddComponent<Canvas>();
@@ -41,12 +29,12 @@ namespace Juggle
             Canvas.worldCamera = cam;
             Canvas.planeDistance = 5f;
             Canvas.sortingOrder = 100;
-            Canvas.pixelPerfect = false;
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(RefWidth, 1920f);
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = Screen.width / (float)Screen.height > 0.62f ? 1f : 0f; // tablets: fit height
+            _scaler = scaler;
+            FitScaler();
             go.AddComponent<GraphicRaycaster>();
             CanvasRt = (RectTransform)go.transform;
 
@@ -61,6 +49,14 @@ namespace Juggle
                 es.AddComponent<EventSystem>();
                 es.AddComponent<StandaloneInputModule>();
             }
+        }
+
+        static CanvasScaler _scaler;
+
+        /// <summary>Phones fit the width; tablets and unfolded foldables fit the height.</summary>
+        public static void FitScaler()
+        {
+            _scaler.matchWidthOrHeight = Screen.width / (float)Screen.height > 0.5625f ? 1f : 0f;
         }
 
         // ---------------------------------------------------------------- nodes
@@ -83,7 +79,7 @@ namespace Juggle
             return rt;
         }
 
-        /// <summary>Anchors at a point of the parent (0..1), offset by pos, with a fixed size.</summary>
+        /// <summary>Anchors at a point of the parent (0..1), offset by (x, y), with a fixed size.</summary>
         public static RectTransform Place(this RectTransform rt, float ax, float ay, float x, float y, float w, float h)
         {
             rt.anchorMin = rt.anchorMax = new Vector2(ax, ay);
@@ -93,20 +89,22 @@ namespace Juggle
             return rt;
         }
 
-        /// <summary>Stretches horizontally across the parent with margins, at a fixed height.</summary>
-        public static RectTransform HStretch(this RectTransform rt, float ay, float y, float h, float margin = 0f)
-        {
-            rt.anchorMin = new Vector2(0f, ay);
-            rt.anchorMax = new Vector2(1f, ay);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(-margin * 2f, h);
-            return rt;
-        }
+        public static RectTransform Rt(this Component c) => (RectTransform)c.transform;
 
         // ---------------------------------------------------------------- graphics
 
-        public static Image Img(Transform parent, Sprite sprite, Color color, string name = "img")
+        public static Image Img(Transform parent, Sprite sprite, Ink ink, float alpha = 1f, string name = "img")
+        {
+            var rt = Node(name, parent);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.raycastTarget = false;
+            Tint.Add(img, ink, alpha);
+            return img;
+        }
+
+        /// <summary>An image with a fixed colour (not tied to the theme), e.g. theme swatches.</summary>
+        public static Image RawImg(Transform parent, Sprite sprite, Color color, string name = "raw")
         {
             var rt = Node(name, parent);
             var img = rt.gameObject.AddComponent<Image>();
@@ -116,129 +114,148 @@ namespace Juggle
             return img;
         }
 
-        /// <summary>Rounded rectangle with the given corner radius (canvas units).</summary>
-        public static Image Round(Transform parent, Color color, float radius, string name = "round")
+        public static Image Pill(Transform parent, Ink ink, float height, float alpha = 1f, bool outline = false)
         {
-            var img = Img(parent, Art.RoundRect, color, name);
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 48f / Mathf.Max(radius, 1f);
-            return img;
-        }
-
-        public static Image Pill(Transform parent, Color color, float height, string name = "pill")
-        {
-            var img = Img(parent, Art.Pill, color, name);
+            var img = Img(parent, outline ? Art.PillLine : Art.Pill, ink, alpha, "pill");
             img.type = Image.Type.Sliced;
             img.pixelsPerUnitMultiplier = 64f / Mathf.Max(height * 0.5f, 1f);
             return img;
         }
 
-        public static Image Icon(Transform parent, Sprite sprite, Color color, float size)
+        public static Image Round(Transform parent, Ink ink, float radius, float alpha = 1f)
         {
-            var img = Img(parent, sprite, color, "icon");
+            var img = Img(parent, Art.RoundRect, ink, alpha, "round");
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 48f / Mathf.Max(radius, 1f);
+            return img;
+        }
+
+        public static Image Icon(Transform parent, Sprite sprite, Ink ink, float size, float alpha = 1f)
+        {
+            var img = Img(parent, sprite, ink, alpha, "icon");
             img.preserveAspect = true;
             img.rectTransform.sizeDelta = new Vector2(size, size);
             return img;
         }
 
-        public static TextMeshProUGUI Text(Transform parent, string text, float size, Color color, bool black = true, bool shadow = false)
+        public static TextMeshProUGUI Text(Transform parent, string text, float size, Ink ink = Ink.Fg, float alpha = 1f)
         {
             var rt = Node("text", parent);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.font = black ? Black : Regular;
-            if (shadow && black) t.fontSharedMaterial = BlackShadow;
+            t.font = Font;
             t.text = text;
             t.fontSize = size;
-            t.color = color;
             t.alignment = TextAlignmentOptions.Center;
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Overflow;
             t.raycastTarget = false;
-            t.characterSpacing = black ? 2f : 0f;
+            t.characterSpacing = 2f;
+            Tint.Add(t, ink, alpha);
             return t;
         }
 
         // ---------------------------------------------------------------- buttons
 
+        public enum Shape { Circle, Pill }
+
         /// <summary>
-        /// Chunky button: coloured face over a darker lip, presses down with a squash.
-        /// Pass a label, an icon, or both.
+        /// Flat button. Filled: an ink shape with background-coloured content.
+        /// Outline: an ink outline with ink content. Pass a label, an icon, or both.
         /// </summary>
-        public static Pressable Button(Transform parent, float w, float h, Color color, string label, Sprite icon, Action onClick,
-            float fontSize = 0f, Color? ink = null, bool pill = true)
+        public static Pressable Button(Transform parent, float w, float h, Shape shape, string label, Sprite icon, Action onClick,
+            bool outline = false, float fontSize = 0f)
         {
             var root = Node(label ?? "button", parent);
             root.sizeDelta = new Vector2(w, h);
-            float lip = Mathf.Clamp(h * 0.09f, 8f, 16f);
 
-            Image lipImg = pill ? Pill(root, Pal.Darker(color, 0.7f), h, "lip") : Round(root, Pal.Darker(color, 0.7f), Mathf.Min(h, w) * 0.28f, "lip");
-            Fill(lipImg.rectTransform);
-            lipImg.rectTransform.offsetMax = new Vector2(0, -lip);
-            lipImg.raycastTarget = true;
+            var face = Node("face", root);
+            Fill(face);
+            Image bg;
+            if (shape == Shape.Circle) bg = Img(face, outline ? Art.Ring : Art.Circle, Ink.Fg, 1f, "shape");
+            else bg = Pill(face, Ink.Fg, h, 1f, outline);
+            Fill(bg.rectTransform);
+            bg.raycastTarget = true;
 
-            var faceRt = Node("face", root);
-            Fill(faceRt);
-            faceRt.offsetMin = new Vector2(0, lip);
-            Image face = pill ? Pill(faceRt, color, h - lip, "faceImg") : Round(faceRt, color, Mathf.Min(h, w) * 0.28f, "faceImg");
-            Fill(face.rectTransform);
-
-            // Glossy top highlight
-            var gloss = pill ? Pill(faceRt, new Color(1, 1, 1, 0.18f), (h - lip) * 0.5f, "gloss") : Round(faceRt, new Color(1, 1, 1, 0.16f), Mathf.Min(h, w) * 0.2f, "gloss");
-            var g = gloss.rectTransform;
-            g.anchorMin = new Vector2(0f, 0.52f);
-            g.anchorMax = new Vector2(1f, 1f);
-            g.offsetMin = new Vector2(h * 0.12f, 0f);
-            g.offsetMax = new Vector2(-h * 0.12f, -h * 0.07f);
-
-            Color textColor = ink ?? (Luma(color) > 0.62f ? Pal.Ink : Color.white);
+            Ink content = outline ? Ink.Fg : Ink.Bg;
+            float fs = fontSize > 0f ? fontSize : Mathf.Min(h * 0.36f, 64f);
             TextMeshProUGUI text = null;
             Image iconImg = null;
-            float fs = fontSize > 0f ? fontSize : Mathf.Min(h * 0.38f, 72f);
 
             if (icon != null && label != null)
             {
-                float isz = fs * 1.1f;
-                iconImg = Icon(faceRt, icon, textColor, isz);
-                text = Text(faceRt, label, fs, textColor);
+                iconImg = Icon(face, icon, content, fs * 1.05f);
+                text = Text(face, label, fs, content);
                 text.rectTransform.sizeDelta = new Vector2(w, h);
-                float tw = text.GetPreferredValues(label).x;
-                float total = isz + fs * 0.35f + tw;
-                iconImg.rectTransform.anchoredPosition = new Vector2(-total * 0.5f + isz * 0.5f, 0f);
-                text.rectTransform.anchoredPosition = new Vector2(total * 0.5f - tw * 0.5f, 0f);
             }
             else if (icon != null)
             {
-                iconImg = Icon(faceRt, icon, textColor, Mathf.Min(w, h - lip) * 0.5f);
+                iconImg = Icon(face, icon, content, Mathf.Min(w, h) * 0.46f);
             }
             else if (label != null)
             {
-                text = Text(faceRt, label, fs, textColor);
+                text = Text(face, label, fs, content);
                 text.rectTransform.sizeDelta = new Vector2(w - 20f, h);
+                text.rectTransform.anchoredPosition = new Vector2(0f, 2f);
             }
 
             var p = root.gameObject.AddComponent<Pressable>();
-            p.Init(faceRt, lip, face, lipImg, text, iconImg, onClick);
+            p.Init(face, bg, text, iconImg, onClick);
             return p;
         }
 
-        /// <summary>Flat round icon button with no lip, for top bars.</summary>
-        public static Pressable IconButton(Transform parent, float size, Sprite icon, Action onClick, Color? bg = null)
-        {
-            return Button(parent, size, size, bg ?? new Color(0f, 0f, 0f, 0.22f), null, icon, onClick, 0f, Color.white, false);
-        }
+        // ---------------------------------------------------------------- helpers
 
-        public static float Luma(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+        /// <summary>Canvas units per world unit (for matching UI to the play field).</summary>
+        public static float UnitsPerWorld => CanvasRt.rect.height / World.ViewHeight;
 
-        // ---------------------------------------------------------------- coordinates
-
-        public static Vector2 WorldToCanvas(Vector3 world, RectTransform space)
+        public static Vector2 WorldToLocal(Vector3 world, RectTransform space)
         {
             Vector2 screen = Cam.WorldToScreenPoint(world);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(space, screen, Cam, out var local);
             return local;
         }
+    }
 
-        public static string Num(int n) => n >= 10000 ? (n / 1000f).ToString(n >= 100000 ? "0" : "0.#") + "K" : n.ToString();
+    // ==================================================================== Tint
+
+    public enum Ink { Fg, Bg }
+
+    /// <summary>Keeps a graphic in the live theme colour (with its own alpha).</summary>
+    public sealed class Tint : MonoBehaviour
+    {
+        public Ink Ink;
+        public float Alpha = 1f;
+        Graphic _g;
+        int _version = -1;
+        float _lastAlpha = -1f;
+
+        public static Tint Add(Graphic g, Ink ink, float alpha = 1f)
+        {
+            var t = g.gameObject.GetComponent<Tint>();
+            if (t == null) t = g.gameObject.AddComponent<Tint>();
+            t._g = g;
+            t.Ink = ink;
+            t.Alpha = alpha;
+            t.Apply();
+            return t;
+        }
+
+        public void Set(Ink ink, float alpha = 1f) { Ink = ink; Alpha = alpha; Apply(); }
+
+        void LateUpdate()
+        {
+            if (_version != World.ColorVersion || !Mathf.Approximately(_lastAlpha, Alpha)) Apply();
+        }
+
+        void Apply()
+        {
+            if (_g == null) _g = GetComponent<Graphic>();
+            _version = World.ColorVersion;
+            _lastAlpha = Alpha;
+            var c = Ink == Ink.Fg ? World.Fg : World.Bg;
+            c.a = Alpha;
+            _g.color = c;
+        }
     }
 
     // ==================================================================== Pressable
@@ -246,25 +263,39 @@ namespace Juggle
     public sealed class Pressable : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IPointerExitHandler
     {
         RectTransform _face;
-        float _lip;
         Action _onClick;
         bool _down;
-        public Image Face { get; private set; }
-        public Image Lip { get; private set; }
+        public Image Shape { get; private set; }
         public TextMeshProUGUI Label { get; private set; }
         public Image IconImage { get; private set; }
         public bool Interactable = true;
-        public bool Silent;
+        public Snd Sound = Snd.Button;
 
-        public void Init(RectTransform face, float lip, Image faceImg, Image lipImg, TextMeshProUGUI label, Image icon, Action onClick)
+        public void Init(RectTransform face, Image shape, TextMeshProUGUI label, Image icon, Action onClick)
         {
-            _face = face; _lip = lip; Face = faceImg; Lip = lipImg; Label = label; IconImage = icon; _onClick = onClick;
+            _face = face; Shape = shape; Label = label; IconImage = icon; _onClick = onClick;
+            LayoutContent();
         }
 
-        public void SetColor(Color c)
+        string _laidOutText;
+        bool _laidOutIcon;
+
+        void LateUpdate() => LayoutContent();
+
+        /// <summary>Keeps icon + label centred as a pair, whenever either one changes.</summary>
+        void LayoutContent()
         {
-            Face.color = c;
-            Lip.color = Pal.Darker(c, 0.7f);
+            if (Label == null || IconImage == null) return;
+            bool icon = IconImage.gameObject.activeSelf;
+            if (Label.text == _laidOutText && icon == _laidOutIcon) return;
+            _laidOutText = Label.text;
+            _laidOutIcon = icon;
+            float isz = icon ? IconImage.rectTransform.sizeDelta.x : 0f;
+            float gap = icon ? Label.fontSize * 0.4f : 0f;
+            float tw = Label.GetPreferredValues(Label.text).x;
+            float total = isz + gap + tw;
+            IconImage.rectTransform.anchoredPosition = new Vector2((isz - total) * 0.5f, 0f);
+            Label.rectTransform.anchoredPosition = new Vector2((total - tw) * 0.5f, 2f);
         }
 
         public void SetOnClick(Action a) => _onClick = a;
@@ -273,10 +304,7 @@ namespace Juggle
         {
             if (!Interactable) return;
             _down = true;
-            Tween.Kill((_face, 5));
-            _face.offsetMin = new Vector2(0, _lip * 0.25f);
-            _face.offsetMax = new Vector2(0, -_lip * 0.75f);
-            transform.ScaleTo(new Vector3(1.04f, 0.94f, 1f), 0.08f, Ease.OutQuad);
+            _face.ScaleTo(new Vector3(0.9f, 0.9f, 1f), 0.08f, Ease.OutQuad);
             Haptics.Play(Haptics.Strength.Tick);
         }
 
@@ -287,33 +315,108 @@ namespace Juggle
         {
             if (!_down) return;
             _down = false;
-            float lip = _lip;
-            var face = _face;
-            Tween.Run((_face, 5), _face, 0.25f, k =>
-            {
-                face.offsetMin = new Vector2(0, Mathf.LerpUnclamped(lip * 0.25f, lip, k));
-                face.offsetMax = new Vector2(0, Mathf.LerpUnclamped(-lip * 0.75f, 0f, k));
-            }, Ease.OutBack);
-            transform.ScaleTo(Vector3.one, 0.3f, Ease.OutElastic);
+            _face.ScaleTo(Vector3.one, 0.45f, Ease.OutElastic);
         }
 
         public void OnPointerClick(PointerEventData e)
         {
-            if (!Interactable)
-            {
-                Sfx.Play(Snd.Denied, 1f, 0.6f);
-                Shake();
-                return;
-            }
-            if (!Silent) Sfx.Play(Snd.Click, UnityEngine.Random.Range(0.95f, 1.05f));
+            if (!Interactable) { Shake(); return; }
+            Sfx.Play(Sound, UnityEngine.Random.Range(0.97f, 1.03f));
             _onClick?.Invoke();
         }
 
         public void Shake()
         {
-            var rt = (RectTransform)transform;
-            Vector2 home = rt.anchoredPosition;
-            Tween.Run((rt, 6), rt, 0.35f, k => rt.anchoredPosition = home + new Vector2(Mathf.Sin(k * 40f) * (1f - k) * 18f, 0f), Ease.Linear, 0f, () => rt.anchoredPosition = home);
+            var rt = _face;
+            Tween.Run((rt, 6), rt, 0.35f, k => rt.anchoredPosition = new Vector2(Mathf.Sin(k * 40f) * (1f - k) * 16f, 0f), Ease.Linear, 0f, () => rt.anchoredPosition = Vector2.zero);
+        }
+    }
+
+    // ==================================================================== Wave
+
+    /// <summary>The original menu effect: each letter hops in a gentle wave.</summary>
+    [RequireComponent(typeof(TMP_Text))]
+    public sealed class Wave : MonoBehaviour
+    {
+        public float Amplitude = 0.08f;   // fraction of the font size
+        public float Frequency = 1f;      // hops per second
+        public float Spread = 0.08f;      // phase delay between letters, in cycles
+
+        TMP_Text _text;
+        Vector3[][] _rest;
+        bool _dirty = true, _rebuilding;
+
+        void Awake() => _text = GetComponent<TMP_Text>();
+
+        void OnEnable()
+        {
+            TMPro_EventManager.TEXT_CHANGED_EVENT.Add(OnTextChanged);
+            _dirty = true;
+        }
+
+        void OnDisable()
+        {
+            TMPro_EventManager.TEXT_CHANGED_EVENT.Remove(OnTextChanged);
+            if (_text != null) _text.ForceMeshUpdate();
+        }
+
+        void OnTextChanged(UnityEngine.Object changed)
+        {
+            if (!_rebuilding && changed == _text) _dirty = true;
+        }
+
+        void LateUpdate()
+        {
+            if (_dirty) Cache();
+            var info = _text.textInfo;
+            if (info.characterCount == 0) return;
+
+            float height = Amplitude * _text.fontSize;
+            float time = Time.unscaledTime * Frequency;
+            for (int i = 0; i < info.characterCount; i++)
+            {
+                var c = info.characterInfo[i];
+                if (!c.isVisible) continue;
+                float phase = Mathf.Repeat(time - i * Spread, 1f);
+                var offset = new Vector3(0f, height * Mathf.Sin(phase * Mathf.PI), 0f);
+                var rest = _rest[c.materialReferenceIndex];
+                var verts = info.meshInfo[c.materialReferenceIndex].vertices;
+                for (int v = 0; v < 4; v++) verts[c.vertexIndex + v] = rest[c.vertexIndex + v] + offset;
+            }
+            for (int m = 0; m < info.meshInfo.Length; m++)
+            {
+                if (info.meshInfo[m].mesh == null) continue;
+                info.meshInfo[m].mesh.vertices = info.meshInfo[m].vertices;
+                _text.UpdateGeometry(info.meshInfo[m].mesh, m);
+            }
+        }
+
+        void Cache()
+        {
+            _rebuilding = true;
+            _text.ForceMeshUpdate();
+            _rebuilding = false;
+            _dirty = false;
+            var meshes = _text.textInfo.meshInfo;
+            if (_rest == null || _rest.Length != meshes.Length) _rest = new Vector3[meshes.Length][];
+            for (int m = 0; m < meshes.Length; m++)
+            {
+                var src = meshes[m].vertices;
+                if (src == null) { _rest[m] = Array.Empty<Vector3>(); continue; }
+                if (_rest[m] == null || _rest[m].Length != src.Length) _rest[m] = new Vector3[src.Length];
+                Array.Copy(src, _rest[m], src.Length);
+            }
+        }
+    }
+
+    // ==================================================================== Punch
+
+    public static class PunchExt
+    {
+        /// <summary>The original score punch: swell to <paramref name="peak"/> and back.</summary>
+        public static void ScorePunch(this Transform t, float peak = 1.35f, float duration = 0.2f)
+        {
+            Tween.Run((t, 0), t, duration, k => t.localScale = Vector3.one * Mathf.LerpUnclamped(1f, peak, Mathf.Sin(k * Mathf.PI)), Ease.Linear, 0f, () => t.localScale = Vector3.one);
         }
     }
 
@@ -331,8 +434,12 @@ namespace Juggle
             var size = new Vector2Int(Screen.width, Screen.height);
             if (sa == _last && size == _lastSize) return;
             _last = sa; _lastSize = size;
-            var rt = (RectTransform)transform;
             if (Screen.width <= 0 || Screen.height <= 0) return;
+            UI.FitScaler();
+            // Mid-rotation or while unfolding, the safe area can briefly belong to the old screen.
+            if (sa.width <= 0f || sa.height <= 0f || sa.xMax > Screen.width + 1f || sa.yMax > Screen.height + 1f)
+                sa = new Rect(0f, 0f, Screen.width, Screen.height);
+            var rt = (RectTransform)transform;
             rt.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
             rt.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
             rt.offsetMin = rt.offsetMax = Vector2.zero;
@@ -341,7 +448,7 @@ namespace Juggle
 
     // ==================================================================== Views
 
-    /// <summary>A full-screen layer that can be shown and hidden with a fade.</summary>
+    /// <summary>A full-screen layer with animated show and hide.</summary>
     public abstract class View : MonoBehaviour
     {
         public RectTransform Rt { get; private set; }
@@ -371,7 +478,7 @@ namespace Juggle
             Visible = true;
             Group.interactable = Group.blocksRaycasts = true;
             Group.alpha = 0f;
-            Group.FadeTo(1f, 0.18f);
+            Group.FadeTo(1f, 0.2f);
             OnShow();
         }
 
@@ -385,105 +492,89 @@ namespace Juggle
             Group.FadeTo(0f, 0.15f, 0f, () => { if (!Visible) gameObject.SetActive(false); });
         }
 
-        /// <summary>Pops children in one after another.</summary>
-        protected static void PopIn(Transform t, float delay, float from = 0.6f)
+        /// <summary>Pops an element in after a delay.</summary>
+        protected static void PopIn(Transform t, float delay, float from = 0.5f)
         {
             t.localScale = Vector3.one * from;
-            t.ScaleTo(Vector3.one, 0.45f, Ease.OutBack, delay);
+            t.ScaleTo(Vector3.one, 0.5f, Ease.OutBack, delay);
+        }
+
+        /// <summary>Slides an element up into place while it pops in.</summary>
+        protected static void RiseIn(RectTransform t, float delay, float distance = 80f)
+        {
+            Vector2 home = t.anchoredPosition;
+            t.MoveFromTo(home - new Vector2(0f, distance), home, 0.5f, Ease.OutBack, delay);
         }
     }
 
-    /// <summary>Dimmed background with a white card that bounces in.</summary>
+    /// <summary>
+    /// A card in the background colour over an ink-tinted dim, bouncing in from below.
+    /// </summary>
     public abstract class Modal : View
     {
         protected RectTransform Card;
-        protected Image Dim;
-        protected virtual float CardHeight => 1100f;
-        protected virtual float CardWidth => 900f;
-        protected virtual bool TapOutsideCloses => false;
+        protected virtual float CardHeight => 1000f;
+        protected virtual float CardWidth => 860f;
 
         protected override void Build()
         {
-            Dim = UI.Img(Rt, Art.Square, new Color(0.05f, 0.03f, 0.12f, 0.62f), "dim");
-            UI.Fill(Dim.rectTransform, -400f);
-            Dim.raycastTarget = true;
-            if (TapOutsideCloses)
-            {
-                var b = Dim.gameObject.AddComponent<Button>();
-                b.transition = Selectable.Transition.None;
-                b.onClick.AddListener(() => { Sfx.Play(Snd.Click, 0.9f); Hide(); });
-            }
+            var dim = UI.Img(Rt, Art.Square, Ink.Fg, 0.55f, "dim");
+            UI.Fill(dim.rectTransform, -400f);
+            dim.raycastTarget = true;
+            var b = dim.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => { Sfx.Play(Snd.Button, 0.9f); Close(); });
 
-            _shadow = UI.Round(Rt, new Color(0f, 0f, 0f, 0.25f), 70f, "shadow").rectTransform;
-            _shadow.Place(0.5f, 0.5f, 0f, -20f, CardWidth, CardHeight);
-            Card = UI.Round(Rt, Color.white, 70f, "card").rectTransform;
+            Card = UI.Round(Rt, Ink.Bg, 64f).rectTransform;
             Card.Place(0.5f, 0.5f, 0f, 0f, CardWidth, CardHeight);
             Card.GetComponent<Image>().raycastTarget = true;
             BuildCard();
         }
 
-        RectTransform _shadow;
-
         protected abstract void BuildCard();
+
+        protected virtual void Close() => Hide();
 
         protected override void OnShow()
         {
-            Card.localScale = Vector3.one * 0.75f;
-            Card.ScaleTo(Vector3.one, 0.42f, Ease.OutBack);
-            _shadow.localScale = Vector3.one * 0.75f;
-            _shadow.ScaleTo(Vector3.one, 0.42f, Ease.OutBack);
-            Sfx.Play(Snd.Whoosh, 1.2f, 0.5f);
+            Card.localScale = Vector3.one * 0.8f;
+            Card.ScaleTo(Vector3.one, 0.45f, Ease.OutBack);
+            Card.MoveFromTo(new Vector2(0f, -160f), Vector2.zero, 0.45f, Ease.OutBack);
+            Sfx.Play(Snd.Whoosh, 1.1f, 0.5f);
         }
 
-        protected TextMeshProUGUI Title(string text, float y, float size = 92f, Color? color = null)
+        protected TextMeshProUGUI Title(string text, float y, float size = 84f)
         {
-            var t = UI.Text(Card, text, size, color ?? Pal.Ink);
+            var t = UI.Text(Card, text, size);
             t.rectTransform.Place(0.5f, 1f, 0f, y, CardWidth - 80f, size * 1.3f);
             return t;
         }
     }
 
-    // ==================================================================== Coin counter
+    // ==================================================================== Toast
 
-    /// <summary>Pill showing the coin balance; counts up when it changes.</summary>
-    public sealed class CoinPill : MonoBehaviour
+    public static class Toast
     {
-        TextMeshProUGUI _text;
-        Image _icon;
-        int _shown;
-        public RectTransform IconRt => _icon.rectTransform;
+        static TextMeshProUGUI _text;
+        static RectTransform _bg;
 
-        public static CoinPill Make(Transform parent)
+        public static void Show(string message)
         {
-            var bg = UI.Pill(parent, new Color(0f, 0f, 0f, 0.25f), 96f, "coins");
-            bg.rectTransform.sizeDelta = new Vector2(280f, 96f);
-            var c = bg.gameObject.AddComponent<CoinPill>();
-            c._icon = UI.Icon(bg.transform, Art.Coin, Pal.Gold, 74f);
-            c._icon.rectTransform.Place(0f, 0.5f, 52f, 0f, 74f, 74f);
-            c._text = UI.Text(bg.transform, "0", 50f, Color.white, true, true);
-            c._text.alignment = TextAlignmentOptions.Right;
-            c._text.rectTransform.Place(1f, 0.5f, -130f, 2f, 200f, 90f);
-            c._shown = Save.Data.coins;
-            c._text.text = UI.Num(c._shown);
-            return c;
-        }
-
-        void OnEnable()
-        {
-            Save.Changed += Refresh;
-            if (_text != null) { _shown = Save.Data.coins; _text.text = UI.Num(_shown); }
-        }
-
-        void OnDisable() => Save.Changed -= Refresh;
-
-        void Refresh()
-        {
-            int target = Save.Data.coins;
-            if (target == _shown) return;
-            int from = _shown;
-            _shown = target;
-            Tween.Run((this, 1), this, 0.6f, k => _text.text = UI.Num(Mathf.RoundToInt(Mathf.Lerp(from, target, k))), Ease.OutCubic);
-            _icon.transform.Punch(0.3f, 0.35f);
+            if (_bg == null)
+            {
+                _bg = UI.Pill(UI.Root, Ink.Fg, 100f).rectTransform;
+                _text = UI.Text(_bg, "", 38f, Ink.Bg);
+                UI.Fill(_text.rectTransform);
+            }
+            _bg.SetAsLastSibling();
+            _text.text = message;
+            float w = _text.GetPreferredValues(message).x + 110f;
+            _bg.Place(0.5f, 1f, 0f, -260f, Mathf.Min(w, 1000f), 100f);
+            _bg.gameObject.SetActive(true);
+            _bg.localScale = Vector3.one * 0.6f;
+            _bg.ScaleTo(Vector3.one, 0.35f, Ease.OutBack);
+            var bg = _bg;
+            Tween.Run((bg, 2), bg, 0.25f, k => bg.localScale = Vector3.one * (1f - k), Ease.InBack, 1.8f, () => bg.gameObject.SetActive(false));
         }
     }
 }

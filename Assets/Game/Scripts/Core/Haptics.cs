@@ -9,7 +9,7 @@ namespace Juggle
 
         public static void Play(Strength strength = Strength.Tick)
         {
-            if (!Save.Data.haptics) return;
+            if (!Prefs.Haptics) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             Android.Play(strength);
 #endif

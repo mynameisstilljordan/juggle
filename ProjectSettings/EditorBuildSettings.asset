@@ -5,18 +5,9 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 0
-    path: Assets/scenes/mainMenu.unity
-    guid: cee6068c7f944624eb32c82ac4b62c85
-  - enabled: 0
-    path: Assets/scenes/ingame.unity
-    guid: 3fc8acdd13e6c734bafef6554d6fdbcd
-  - enabled: 0
-    path: Assets/scenes/optionsMenu.unity
-    guid: e46072e3d539c3b43afd963fb458dc84
-  - enabled: 0
-    path: Assets/scenes/themeMenu.unity
-    guid: a6330a0e22849ac48af97d337b9bab1b
+  - enabled: 1
+    path: Assets/Game/Main.unity
+    guid: 69dc724a20bfc5b4e99f93ed1577de91
   m_configObjects:
     com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: 804a838df46caee45ab0ea1ee295da96, type: 2}
     com.unity.adaptiveperformance.samsung.android.provider_settings: {fileID: 11400000, guid: e73d0af1a9f38c341ac95784e1653686, type: 2}

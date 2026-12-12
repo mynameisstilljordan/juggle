@@ -80,6 +80,9 @@ namespace Juggle
         /// <summary>Pill / fully rounded rect for 9-slicing.</summary>
         public static Sprite Pill => Build("pill", 128, (x, y) => RoundBox(x, y, 1f, 1f, 1f), 100, new Vector4(63, 63, 63, 63));
 
+        /// <summary>Pill outline for 9-slicing (same border as <see cref="Pill"/>).</summary>
+        public static Sprite PillLine => Build("pill_line", 128, (x, y) => RoundBox(x, y, 1f, 1f, 1f) && !RoundBox(x, y, 0.86f, 0.86f, 0.86f), 100, new Vector4(63, 63, 63, 63));
+
         public static Sprite Square => Build("square", 8, (x, y) => true, 100, default, 1);
 
         /// <summary>Vertical 0..1 alpha gradient (bottom transparent), handy for vignettes.</summary>
@@ -290,6 +293,32 @@ namespace Juggle
         /// <summary>Dizzy X eye.</summary>
         public static Sprite EyeX => Build("eye_x", 64, (x, y) => Capsule(x, y, -0.6f, -0.6f, 0.6f, 0.6f, 0.22f) || Capsule(x, y, -0.6f, 0.6f, 0.6f, -0.6f, 0.22f), 64);
 
+        public static Sprite Next => Build("i_next", 128, (x, y) => Capsule(x, y, -0.25f, 0.65f, 0.4f, 0f, 0.17f) || Capsule(x, y, 0.4f, 0f, -0.25f, -0.65f, 0.17f), 128);
+
+        /// <summary>Painter's palette: a blob with a thumb hole and paint dots cut out.</summary>
+        public static Sprite Palette => Build("i_palette", 128, (x, y) =>
+        {
+            bool body = (x * x) / 0.9f + (y * y) / 0.72f <= 1f;
+            bool thumb = (x - 0.32f) * (x - 0.32f) + (y + 0.42f) * (y + 0.42f) < 0.05f;
+            bool notch = (x - 0.95f) * (x - 0.95f) + (y + 0.15f) * (y + 0.15f) < 0.12f;
+            bool dots = Dot(x, y, -0.5f, 0.05f) || Dot(x, y, -0.2f, 0.45f) || Dot(x, y, 0.28f, 0.42f) || Dot(x, y, -0.42f, -0.42f);
+            return body && !thumb && !notch && !dots;
+        }, 128);
+
+        static bool Dot(float x, float y, float cx, float cy) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < 0.028f;
+
+        public static Sprite Stats => Build("i_stats", 128, (x, y) =>
+            RoundBox(x + 0.58f, y + 0.35f, 0.17f, 0.45f, 0.08f) ||
+            RoundBox(x, y + 0.05f, 0.17f, 0.75f, 0.08f) ||
+            RoundBox(x - 0.58f, y + 0.2f, 0.17f, 0.6f, 0.08f), 128);
+
+        /// <summary>Circle outline with the left half filled: "invert colours".</summary>
+        public static Sprite Invert => Build("i_invert", 128, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y);
+            return r <= 0.9f && (r >= 0.72f || x < 0f);
+        }, 128);
+
         // ------------------------------------------------------------ backgrounds and swatches
 
         static readonly Dictionary<string, Sprite> Gradients = new Dictionary<string, Sprite>();
@@ -310,83 +339,6 @@ namespace Juggle
             s = Sprite.Create(tex, new Rect(0, 0, 2, 64), new Vector2(0.5f, 0.5f), 64, 0, SpriteMeshType.FullRect);
             Gradients[key] = s;
             return s;
-        }
-
-        // ------------------------------------------------------------ ball skins
-
-        static readonly Dictionary<string, Sprite> Skins = new Dictionary<string, Sprite>();
-
-        /// <summary>
-        /// A full-colour ball: body colour, a pattern in the second colour, soft top-left
-        /// shading and a rim. 1 world unit across.
-        /// </summary>
-        public static Sprite Ball(BallPattern pattern, Color body, Color accent)
-        {
-            string key = pattern + ColorUtility.ToHtmlStringRGB(body) + ColorUtility.ToHtmlStringRGB(accent);
-            if (Skins.TryGetValue(key, out var s)) return s;
-
-            const int size = 192;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = key };
-            var px = new Color[size * size];
-            const int ss = 3;
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                Color acc = Color.clear;
-                int hits = 0;
-                for (int sy = 0; sy < ss; sy++)
-                for (int sx = 0; sx < ss; sx++)
-                {
-                    float u = ((x + (sx + 0.5f) / ss) / size) * 2f - 1f;
-                    float v = ((y + (sy + 0.5f) / ss) / size) * 2f - 1f;
-                    float r2 = u * u + v * v;
-                    if (r2 > 1f) continue;
-                    hits++;
-                    Color c = PatternHit(pattern, u, v) ? accent : body;
-                    // Light from the top-left, darker rim at the bottom-right.
-                    float light = Mathf.Clamp01(0.5f + 0.5f * (-u * 0.45f + v * 0.75f));
-                    c = Color.Lerp(c * 0.78f, Color.Lerp(c, Color.white, 0.12f), light);
-                    float rim = Mathf.InverseLerp(0.86f, 1f, Mathf.Sqrt(r2));
-                    c = Color.Lerp(c, c * 0.72f, rim);
-                    c.a = 1f;
-                    acc += c;
-                }
-                px[y * size + x] = hits == 0 ? Color.clear : new Color(acc.r / hits, acc.g / hits, acc.b / hits, hits / (float)(ss * ss));
-            }
-            tex.SetPixels(px);
-            tex.Apply(false, true);
-            s = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
-            Skins[key] = s;
-            return s;
-        }
-
-        static bool PatternHit(BallPattern p, float u, float v)
-        {
-            switch (p)
-            {
-                case BallPattern.Stripe: return Mathf.Abs(v) < 0.22f;
-                case BallPattern.Half: return v < -0.05f;
-                case BallPattern.Dots:
-                {
-                    float gx = Mathf.Repeat(u * 2.4f + 0.5f, 1f) - 0.5f, gy = Mathf.Repeat(v * 2.4f + 0.25f, 1f) - 0.5f;
-                    return gx * gx + gy * gy < 0.06f;
-                }
-                case BallPattern.Swirl:
-                {
-                    float a = Mathf.Atan2(v, u) + Mathf.Sqrt(u * u + v * v) * 5f;
-                    return Mathf.Sin(a * 3f) > 0.35f;
-                }
-                case BallPattern.Ring: { float r = Mathf.Sqrt(u * u + v * v); return r > 0.55f && r < 0.75f; }
-                case BallPattern.Beach:
-                {
-                    float a = Mathf.Repeat(Mathf.Atan2(v, u) / (Mathf.PI * 2f) * 6f, 2f);
-                    return a < 1f && u * u + v * v > 0.04f;
-                }
-                case BallPattern.Star: return InPolygon(u, v, StarCache ??= StarPoly(0.98f, 0.45f)) && u * u + v * v < 0.42f;
-                case BallPattern.Planet: return Mathf.Abs(v - u * 0.35f) < 0.12f;
-                case BallPattern.Checker: return (Mathf.FloorToInt(u * 3f + 10) + Mathf.FloorToInt(v * 3f + 10)) % 2 == 0;
-                default: return false;
-            }
         }
     }
 }

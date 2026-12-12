@@ -4,25 +4,19 @@ namespace Juggle
 {
     /// <summary>
     /// Boots the whole game from code (the scene can be empty) and moves between
-    /// home, levels, shop, play and results.
+    /// home, play, results, themes and the small popups.
     /// </summary>
     public sealed class App : MonoBehaviour
     {
         public static App I { get; private set; }
 
         HomeScreen _home;
-        LevelsScreen _levels;
-        ShopScreen _shop;
         HudScreen _hud;
-        LevelIntroModal _intro;
+        ResultsScreen _results;
+        ThemesScreen _themes;
         PauseModal _pause;
-        ReviveModal _revive;
-        ResultsModal _results;
+        StatsModal _stats;
         SettingsModal _settings;
-        GiftModal _gift;
-
-        LevelDef _current;      // what's being played (null = endless)
-        bool _inGame;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -46,84 +40,62 @@ namespace Juggle
             var world = World.Create();
             Juice.Init(world.Cam);
             UI.Init(world.Cam);
-            Fx.Init(UI.Black);
-            Run.Create();
-            Run.I.Finished += OnFinished;
-            Run.I.ReviveOffered += () => _revive.Show();
+            Fx.Init(UI.Font);
+            Game.Create();
+            Game.I.Ended += OnEnded;
 
             _home = View.Make<HomeScreen>();
-            _levels = View.Make<LevelsScreen>();
-            _shop = View.Make<ShopScreen>();
             _hud = View.Make<HudScreen>();
-            _intro = View.Make<LevelIntroModal>();
+            _results = View.Make<ResultsScreen>();
+            _themes = View.Make<ThemesScreen>();
             _pause = View.Make<PauseModal>();
-            _revive = View.Make<ReviveModal>();
-            _results = View.Make<ResultsModal>();
+            _stats = View.Make<StatsModal>();
             _settings = View.Make<SettingsModal>();
-            _gift = View.Make<GiftModal>();
+
+            world.SetTheme(Themes.Current, 0f);
         }
 
-        void Start()
-        {
-            GoHome();
-            if (Save.Data.migrationGift > 0) Tween.Delay(0.8f, () => _gift.Open(Save.Data.migrationGift), true, this);
-        }
+        void Start() => GoHome();
 
         // ---------------------------------------------------------------- navigation
 
-        void HideAll()
+        void HideAll(bool instant = false)
         {
-            _home.Hide(); _levels.Hide(); _shop.Hide(); _hud.Hide();
-            _intro.Hide(); _pause.Hide(); _revive.Hide(); _results.Hide(); _settings.Hide();
+            _home.Hide(instant); _hud.Hide(instant); _results.Hide(instant); _themes.Hide(instant);
+            _pause.Hide(instant); _stats.Hide(instant); _settings.Hide(instant);
         }
 
         public void GoHome()
         {
             HideAll();
-            _inGame = false;
+            Juice.ResetAll();
+            Game.I.Clear();
+            World.I.SetTheme(Themes.Current);
             _home.Show();
-            Run.I.StartDemo();
         }
 
-        public void OpenLevels()
+        public void BeginRun()
         {
-            HideAll();
-            Run.I.Clear();
-            _levels.Show();
-        }
-
-        public void OpenShop()
-        {
-            HideAll();
-            Run.I.Clear();
-            _shop.Show();
-        }
-
-        public void OpenSettings() => _settings.Show();
-
-        public void OpenDaily() => _intro.Open(Levels.Daily());
-
-        public void OpenLevelIntro(LevelDef level) => _intro.Open(level);
-
-        public void PlayEndless() => StartLevel(null);
-
-        public void StartLevel(LevelDef level)
-        {
-            // First launch: the endless button starts the tutorial level instead.
-            if (level == null && !Save.Data.tutorialDone) level = Levels.Get(0);
-
-            HideAll();
-            _current = level;
-            _inGame = true;
+            HideAll(true);
+            Juice.ResetAll();
             _hud.Show();
-            Run.I.StartLevel(level);
+            Game.I.StartRun();
         }
+
+        public void OpenThemes()
+        {
+            _home.Hide();
+            _themes.Show();
+        }
+
+        public void OpenStats() => _stats.Show();
+        public void OpenSettings() => _settings.Show();
 
         // ---------------------------------------------------------------- in game
 
         public void Pause()
         {
-            if (!_inGame || Run.I.State != Run.Mode.Playing || _pause.Visible) return;
+            if (!_hud.Visible || !Game.I.Playing || _pause.Visible) return;
             Juice.Paused = true;
             _pause.Show();
         }
@@ -134,48 +106,34 @@ namespace Juggle
             Juice.Paused = false;
         }
 
-        public void Restart()
-        {
-            _pause.Hide();
-            Juice.Paused = false;
-            StartLevel(_current);
-        }
-
         public void QuitToHome()
         {
             _pause.Hide();
             Juice.Paused = false;
-            Run.I.Clear();
             GoHome();
         }
 
-        public void Revived() => Run.I.AcceptRevive();
-
-        void OnFinished(RunResult r)
+        void OnEnded(GameResult r)
         {
-            _lastWin = r.Win;
             _hud.Hide();
+            Game.I.PopAll();
             _results.Open(r);
         }
 
-        /// <summary>From results: retry/next (true) or go home (false). Interstitials show here.</summary>
+        /// <summary>From results: play again (true) or go home (false). Interstitials show here.</summary>
         public void LeaveResults(bool again)
         {
+            if (!_results.Visible) return;
             _results.Hide();
-            LevelDef next = _current;
-            if (_lastWin && _current != null && !_current.IsDaily && _current.Index + 1 < Levels.Count)
-                next = Levels.Get(_current.Index + 1);
 
             void Continue()
             {
-                if (again) StartLevel(next);
+                if (again) BeginRun();
                 else GoHome();
             }
             if (Monetization.Instance != null) Monetization.Instance.ShowInterstitialIfDue(Continue);
             else Continue();
         }
-
-        bool _lastWin;
 
         // ---------------------------------------------------------------- system
 
@@ -186,24 +144,24 @@ namespace Juggle
 
         void Back()
         {
+            if (Monetization.Instance != null && Monetization.Instance.ShowingAd) return;
             if (_settings.Visible) { _settings.Hide(); return; }
-            if (_intro.Visible) { _intro.Hide(); return; }
+            if (_stats.Visible) { _stats.Hide(); return; }
             if (_pause.Visible) { Resume(); return; }
-            if (_revive.Visible) return;
+            if (_themes.Visible) { _themes.Back(); return; }
             if (_results.Visible) { LeaveResults(false); return; }
             if (_hud.Visible) { Pause(); return; }
-            if (_levels.Visible || _shop.Visible) { GoHome(); return; }
             if (_home.Visible) Application.Quit();
         }
 
         void OnApplicationPause(bool paused)
         {
             if (!paused) return;
-            Save.Write();
+            Prefs.Save();
             // Full-screen ads also pause the app; that shouldn't open the pause menu.
             if (Monetization.Instance == null || !Monetization.Instance.ShowingAd) Pause();
         }
 
-        void OnApplicationQuit() => Save.Write();
+        void OnApplicationQuit() => Prefs.Save();
     }
 }

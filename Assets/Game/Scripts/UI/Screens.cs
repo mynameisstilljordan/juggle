@@ -1,257 +1,166 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Juggle
 {
     // ==================================================================== Home
 
+    /// <summary>
+    /// Title, best score, and the ball itself as the play button. Tapping it shrinks it
+    /// into the real game ball at the centre of the screen.
+    /// </summary>
     public sealed class HomeScreen : View
     {
-        readonly List<RectTransform> _letters = new List<RectTransform>();
-        TextMeshProUGUI _best, _stars, _streak;
-        RectTransform _play, _tiles, _dailyBadge;
+        RectTransform _chrome, _ball, _ripple;
+        CanvasGroup _chromeGroup;
+        TextMeshProUGUI _best, _progress;
+        RectTransform _barFill;
+        Image _rippleImg;
+        Pressable _play;
+        bool _starting;
+        float _rippleT;
+
+        const float BallScale = 2.1f;   // play ball size relative to the game ball
 
         protected override void Build()
         {
-            var gear = UI.IconButton(Rt, 120f, Art.Gear, () => App.I.OpenSettings());
-            ((RectTransform)gear.transform).Place(0f, 1f, 100f, -100f, 120f, 120f);
-            var coins = CoinPill.Make(Rt);
-            ((RectTransform)coins.transform).Place(1f, 1f, -180f, -100f, 280f, 96f);
+            _chrome = UI.Node("chrome", Rt);
+            UI.Fill(_chrome);
+            _chromeGroup = _chrome.gameObject.AddComponent<CanvasGroup>();
 
-            // Title: one object per letter so each can bounce.
-            var title = UI.Node("title", Rt).Place(0.5f, 1f, 0f, -430f, 1000f, 300f);
-            const string word = "JUGGLE";
-            float size = 210f, x = 0f;
-            var widths = new float[word.Length];
-            var probe = UI.Text(title, "", size, Color.white);
-            for (int i = 0; i < word.Length; i++) { widths[i] = probe.GetPreferredValues(word[i].ToString()).x * 0.92f; x += widths[i]; }
-            Destroy(probe.gameObject);
-            float cx = -x / 2f;
-            for (int i = 0; i < word.Length; i++)
-            {
-                var t = UI.Text(title, word[i].ToString(), size, Color.white, true, true);
-                t.rectTransform.Place(0.5f, 0.5f, cx + widths[i] / 2f, 0f, widths[i] + 40f, 300f);
-                cx += widths[i];
-                _letters.Add(t.rectTransform);
-            }
+            var title = UI.Text(_chrome, "JUGGLE", 190f);
+            title.rectTransform.Place(0.5f, 1f, 0f, -340f, 1000f, 260f);
+            title.gameObject.AddComponent<Wave>();
 
-            _best = UI.Text(Rt, "", 50f, new Color(1, 1, 1, 0.9f), true, true);
-            _best.rectTransform.Place(0.5f, 1f, 0f, -620f, 900f, 80f);
+            _best = UI.Text(_chrome, "", 46f, Ink.Fg, 0.9f);
+            _best.rectTransform.Place(0.5f, 1f, 0f, -500f, 900f, 70f);
 
-            // Bottom: big play + tiles
-            var play = UI.Button(Rt, 660f, 220f, Pal.Gold, "PLAY", Art.Play, () => App.I.PlayEndless(), 96f, Pal.Ink);
-            _play = (RectTransform)play.transform;
-            _play.Place(0.5f, 0f, 0f, 600f, 660f, 220f);
+            var hint = UI.Text(_chrome, "TAP TO PLAY", 42f, Ink.Fg, 0.9f);
+            hint.rectTransform.Place(0.5f, 0.5f, 0f, -330f, 800f, 70f);
+            hint.gameObject.AddComponent<Wave>();
 
-            _tiles = UI.Node("tiles", Rt).Place(0.5f, 0f, 0f, 300f, 900f, 260f);
-            _stars = Tile(_tiles, -290f, Art.Grid, "LEVELS", Pal.Blue, () => App.I.OpenLevels());
-            _streak = Tile(_tiles, 0f, Art.Flame, "DAILY", Pal.Red, () => App.I.OpenDaily());
-            Tile(_tiles, 290f, Art.Bag, "SHOP", Pal.Purple, () => App.I.OpenShop());
+            // Theme progress
+            _progress = UI.Text(_chrome, "", 32f, Ink.Fg, 0.9f);
+            _progress.rectTransform.Place(0.5f, 0f, 0f, 470f, 900f, 50f);
+            var bar = UI.Pill(_chrome, Ink.Fg, 16f, 0.18f);
+            bar.rectTransform.Place(0.5f, 0f, 0f, 425f, 420f, 16f);
+            var fill = UI.Pill(bar.transform, Ink.Fg, 16f, 0.8f);
+            _barFill = fill.rectTransform;
+            _barFill.anchorMin = Vector2.zero;
+            _barFill.anchorMax = new Vector2(0f, 1f);
+            _barFill.offsetMin = _barFill.offsetMax = Vector2.zero;
 
-            // Badge on daily
-            var badge = UI.Img(_tiles, Art.Circle, Pal.Gold, "badge");
-            badge.rectTransform.Place(0.5f, 0.5f, 85f, 110f, 64f, 64f);
-            var bang = UI.Text(badge.transform, "!", 46f, Pal.Ink);
-            bang.rectTransform.sizeDelta = new Vector2(64f, 64f);
-            _dailyBadge = badge.rectTransform;
+            Tile(-280f, Art.Palette, "THEMES", () => App.I.OpenThemes());
+            Tile(0f, Art.Stats, "STATS", () => App.I.OpenStats());
+            Tile(280f, Art.Gear, "SETTINGS", () => App.I.OpenSettings());
+
+            // The ball (and its idle ripple)
+            _rippleImg = UI.Img(Rt, Art.ThinRing, Ink.Fg, 0f, "ripple");
+            _ripple = _rippleImg.rectTransform;
+            _ripple.Place(0.5f, 0.5f, 0f, 0f, 100f, 100f);
+            _play = UI.Button(Rt, 100f, 100f, UI.Shape.Circle, null, Art.Play, Play);
+            _play.Sound = Snd.Pop;
+            _ball = _play.Rt();
+            _ball.Place(0.5f, 0.5f, 0f, 0f, 100f, 100f);
         }
 
-        TextMeshProUGUI Tile(Transform parent, float x, Sprite icon, string label, Color color, System.Action onClick)
+        void Tile(float x, Sprite icon, string label, System.Action onClick)
         {
-            var b = UI.Button(parent, 230f, 210f, color, null, icon, onClick, 0f, Color.white, false);
-            ((RectTransform)b.transform).Place(0.5f, 0.5f, x, 30f, 230f, 210f);
-            var t = UI.Text(parent, label, 40f, Color.white, true, true);
-            t.rectTransform.Place(0.5f, 0.5f, x, -110f, 280f, 60f);
-            // small corner caption inside the tile (stars / streak)
-            var cap = UI.Text(b.transform.Find("face"), "", 34f, Color.white, true, true);
-            cap.rectTransform.Place(0.5f, 0f, 0f, 34f, 220f, 50f);
-            return cap;
+            var b = UI.Button(_chrome, 170f, 170f, UI.Shape.Circle, null, icon, onClick, true);
+            b.Rt().Place(0.5f, 0f, x, 250f, 170f, 170f);
+            var t = UI.Text(_chrome, label, 30f, Ink.Fg, 0.9f);
+            t.rectTransform.Place(0.5f, 0f, x, 130f, 280f, 50f);
         }
+
+        void SizeBall(float d)
+        {
+            _ball.sizeDelta = new Vector2(d, d);
+            var icon = _play.IconImage.rectTransform;
+            icon.sizeDelta = new Vector2(d * 0.46f, d * 0.46f);
+            icon.anchoredPosition = new Vector2(d * 0.025f, 0f);   // optically centre the triangle
+        }
+
+        float GameBallSize => 0.95f * UI.UnitsPerWorld;
 
         protected override void OnShow()
         {
-            var d = Save.Data;
-            _best.text = d.best > 0 ? "BEST  " + d.best : "TAP THE BALLS. DON'T LET THEM DROP.";
-            _stars.text = Save.TotalStars + "/" + Levels.Count * 3;
-            _streak.text = d.dailyStreak > 0 ? d.dailyStreak + " DAY" + (d.dailyStreak == 1 ? "" : "S") : "";
-            _dailyBadge.gameObject.SetActive(Save.DailyAvailable);
+            _starting = false;
+            _play.Interactable = true;
+            _chromeGroup.alpha = 1f;
+            _best.text = Prefs.Best > 0 ? "BEST  " + Prefs.Best : "";
 
-            PopIn(_play, 0.05f);
-            for (int i = 0; i < _tiles.childCount; i++) PopIn(_tiles.GetChild(i), 0.12f + i * 0.04f);
-            for (int i = 0; i < _letters.Count; i++) PopIn(_letters[i], i * 0.05f, 0.2f);
+            int total = Prefs.TotalScore;
+            int next = Themes.NextLocked(total);
+            if (next < 0)
+            {
+                _progress.text = "ALL " + Themes.Count + " THEMES UNLOCKED";
+                _barFill.anchorMax = Vector2.one;
+            }
+            else
+            {
+                int from = Themes.Requirement(next - 1), to = Themes.Requirement(next);
+                _progress.text = "NEXT THEME IN " + (to - total) + " JUGGLES";
+                float k = Mathf.Clamp01((total - from) / (float)(to - from));
+                _barFill.anchorMax = new Vector2(0f, 1f);
+                Tween.Run((_barFill, 1), _barFill, 0.8f, t => _barFill.anchorMax = new Vector2(k * t, 1f), Ease.OutCubic, 0.3f);
+            }
+
+            for (int i = 0; i < _chrome.childCount; i++) PopIn(_chrome.GetChild(i), 0.03f * i, 0.7f);
+            Canvas.ForceUpdateCanvases();
+            float d = GameBallSize * BallScale;
+            SizeBall(d);
+            _ball.localScale = Vector3.zero;
+            _ball.ScaleTo(Vector3.one, 0.6f, Ease.OutElastic, 0.1f);
         }
 
         void Update()
         {
+            if (_starting) return;
             float t = Time.unscaledTime;
-            for (int i = 0; i < _letters.Count; i++)
+
+            // Sit exactly where the game ball will start (world centre).
+            _ball.anchoredPosition = UI.WorldToLocal(Vector3.zero, Rt);
+            // Breathe, and send out a ripple now and then.
+            float d = GameBallSize * BallScale;
+            float breathe = 1f + Mathf.Sin(t * 2.6f) * 0.035f;
+            SizeBall(d * breathe);
+
+            _rippleT += Time.unscaledDeltaTime;
+            float k = Mathf.Repeat(_rippleT, 2.2f) / 1.4f;
+            _ripple.anchoredPosition = _ball.anchoredPosition;
+            if (k <= 1f)
             {
-                var l = _letters[i];
-                var p = l.anchoredPosition;
-                l.anchoredPosition = new Vector2(p.x, Mathf.Sin(t * 3f - i * 0.7f) * 16f);
-                l.localEulerAngles = new Vector3(0, 0, Mathf.Sin(t * 2.2f - i * 0.9f) * 4f);
+                float s = d * Mathf.Lerp(1f, 1.7f, Easing.Eval(Ease.OutCubic, k));
+                _ripple.sizeDelta = new Vector2(s, s);
+                _rippleImg.GetComponent<Tint>().Alpha = 0.5f * (1f - k);
             }
-            float pulse = 1f + Mathf.Sin(t * 4f) * 0.025f;
-            if (_play.localScale.x > 0.98f) _play.localScale = new Vector3(pulse, pulse, 1f);
-            if (_dailyBadge.gameObject.activeSelf) _dailyBadge.localScale = Vector3.one * (1f + Mathf.Abs(Mathf.Sin(t * 3f)) * 0.15f);
-        }
-    }
-
-    // ==================================================================== Level map
-
-    public sealed class LevelsScreen : View
-    {
-        static readonly Color[] WorldColors =
-        {
-            Pal.Hex("FF4D6D"), Pal.Hex("FF9F1C"), Pal.Hex("8D99AE"), Pal.Hex("2EC4B6"), Pal.Hex("E63946"), Pal.Hex("9B5DE5"), Pal.Hex("3A86FF"),
-        };
-
-        sealed class TileRef { public Pressable Button; public TextMeshProUGUI Number; public Image Lock; public Image[] Stars; public int Index; }
-
-        readonly List<TileRef> _tileRefs = new List<TileRef>();
-        readonly List<TextMeshProUGUI> _worldStars = new List<TextMeshProUGUI>();
-        ScrollRect _scroll;
-        RectTransform _content;
-        TextMeshProUGUI _total;
-        const float TileW = 172f, TileH = 190f, Gap = 22f, HeaderH = 190f, WorldGap = 70f;
-
-        protected override void Build()
-        {
-            var back = UI.IconButton(Rt, 120f, Art.Back, () => App.I.GoHome());
-            ((RectTransform)back.transform).Place(0f, 1f, 100f, -100f, 120f, 120f);
-            var title = UI.Text(Rt, "LEVELS", 80f, Color.white, true, true);
-            title.rectTransform.Place(0.5f, 1f, 0f, -100f, 600f, 110f);
-
-            var starPill = UI.Pill(Rt, new Color(0f, 0f, 0f, 0.25f), 96f, "stars");
-            starPill.rectTransform.Place(1f, 1f, -180f, -100f, 280f, 96f);
-            UI.Icon(starPill.transform, Art.Star, Pal.Gold, 70f).rectTransform.Place(0f, 0.5f, 52f, 2f, 70f, 70f);
-            _total = UI.Text(starPill.transform, "0", 46f, Color.white, true, true);
-            _total.alignment = TextAlignmentOptions.Right;
-            _total.rectTransform.Place(1f, 0.5f, -125f, 2f, 200f, 90f);
-
-            var viewport = UI.Node("viewport", Rt);
-            UI.Fill(viewport);
-            viewport.offsetMax = new Vector2(0f, -200f);
-            viewport.gameObject.AddComponent<RectMask2D>();
-            var hit = viewport.gameObject.AddComponent<Image>();
-            hit.color = new Color(0, 0, 0, 0);
-
-            _content = UI.Node("content", viewport);
-            _content.anchorMin = new Vector2(0f, 1f);
-            _content.anchorMax = new Vector2(1f, 1f);
-            _content.pivot = new Vector2(0.5f, 1f);
-            _content.anchoredPosition = Vector2.zero;
-
-            _scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            _scroll.content = _content;
-            _scroll.viewport = viewport;
-            _scroll.horizontal = false;
-            _scroll.movementType = ScrollRect.MovementType.Elastic;
-            _scroll.decelerationRate = 0.12f;
-            _scroll.scrollSensitivity = 40f;
-
-            float y = -30f;
-            float gridW = TileW * 5 + Gap * 4;
-            for (int w = 0; w < Levels.WorldNames.Length; w++)
-            {
-                Color wc = WorldColors[w % WorldColors.Length];
-                var header = UI.Round(_content, new Color(0f, 0f, 0f, 0.18f), 40f, "world" + w);
-                header.rectTransform.anchorMin = header.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-                header.rectTransform.pivot = new Vector2(0.5f, 1f);
-                header.rectTransform.anchoredPosition = new Vector2(0f, y);
-                header.rectTransform.sizeDelta = new Vector2(gridW + 60f, HeaderH + TileH * 2 + Gap + 50f);
-
-                var num = UI.Text(header.transform, "WORLD " + (w + 1), 34f, Pal.A(Color.white, 0.75f), true);
-                num.alignment = TextAlignmentOptions.Left;
-                num.rectTransform.Place(0f, 1f, 260f, -50f, 460f, 50f);
-                var name = UI.Text(header.transform, Levels.WorldNames[w], 62f, Color.white, true, true);
-                name.alignment = TextAlignmentOptions.Left;
-                name.rectTransform.Place(0f, 1f, 360f, -110f, 660f, 80f);
-                var ws = UI.Text(header.transform, "", 40f, Pal.Gold, true, true);
-                ws.alignment = TextAlignmentOptions.Right;
-                ws.rectTransform.Place(1f, 1f, -150f, -80f, 240f, 60f);
-                _worldStars.Add(ws);
-
-                for (int i = 0; i < Levels.PerWorld; i++)
-                {
-                    int index = w * Levels.PerWorld + i;
-                    int col = i % 5, row = i / 5;
-                    float tx = -gridW / 2f + TileW / 2f + col * (TileW + Gap);
-                    float ty = -HeaderH - TileH / 2f - row * (TileH + Gap);
-                    _tileRefs.Add(MakeTile(header.transform, index, wc, tx, ty));
-                }
-                y -= HeaderH + TileH * 2 + Gap + 50f + WorldGap;
-            }
-            _content.sizeDelta = new Vector2(0f, -y + 200f);
+            else _rippleImg.GetComponent<Tint>().Alpha = 0f;
         }
 
-        TileRef MakeTile(Transform parent, int index, Color color, float x, float y)
+        void Play()
         {
-            var r = new TileRef { Index = index };
-            r.Button = UI.Button(parent, TileW, TileH, color, null, null, () => App.I.OpenLevelIntro(Levels.Get(index)), 0f, null, false);
-            var rt = (RectTransform)r.Button.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(x, y);
-            var face = r.Button.transform.Find("face");
-            r.Number = UI.Text(face, (index + 1).ToString(), 70f, Color.white, true, true);
-            r.Number.rectTransform.Place(0.5f, 0.5f, 0f, 18f, TileW, 90f);
-            r.Lock = UI.Icon(face, Art.Lock, new Color(1, 1, 1, 0.8f), 70f);
-            r.Lock.rectTransform.anchoredPosition = new Vector2(0f, 8f);
-            r.Stars = new Image[3];
-            for (int s = 0; s < 3; s++)
-            {
-                r.Stars[s] = UI.Icon(face, Art.Star, Color.white, 40f);
-                r.Stars[s].rectTransform.Place(0.5f, 0f, (s - 1) * 42f, 36f + (s == 1 ? 6f : 0f), 40f, 40f);
-            }
-            return r;
-        }
+            if (_starting) return;
+            _starting = true;
+            _play.Interactable = false;
+            _rippleImg.GetComponent<Tint>().Alpha = 0f;
+            Haptics.Play(Haptics.Strength.Click);
 
-        protected override void OnShow()
-        {
-            int unlocked = Save.UnlockedLevel;
-            _total.text = Save.TotalStars.ToString();
-            foreach (var r in _tileRefs)
+            // Fade the menu, shrink the ball down to the real ball, then hand over.
+            Tween.Run((_chromeGroup, 2), _chromeGroup, 0.2f, k => _chromeGroup.alpha = 1f - k);
+            float from = GameBallSize * BallScale, to = GameBallSize;
+            var icon = _play.IconImage.GetComponent<Tint>();
+            Tween.Run((_ball, 9), _ball, 0.3f, k =>
             {
-                int stars = Save.Stars(r.Index);
-                bool locked = r.Index > unlocked;
-                Color wc = WorldColors[(r.Index / Levels.PerWorld) % WorldColors.Length];
-                r.Button.Interactable = !locked;
-                r.Button.SetColor(locked ? new Color(0.55f, 0.55f, 0.62f, 0.85f) : wc);
-                r.Number.gameObject.SetActive(!locked);
-                r.Lock.gameObject.SetActive(locked);
-                for (int s = 0; s < 3; s++)
-                {
-                    r.Stars[s].gameObject.SetActive(!locked);
-                    r.Stars[s].color = s < stars ? Pal.Gold : new Color(0f, 0f, 0f, 0.25f);
-                }
-                r.Button.transform.localScale = Vector3.one;
-            }
-            for (int w = 0; w < _worldStars.Count; w++)
+                float s = Mathf.LerpUnclamped(from, to, k);
+                SizeBall(s);
+                icon.Alpha = 1f - Mathf.Clamp01(k * 3f);
+            }, Ease.InBack, 0f, () =>
             {
-                int s = 0;
-                for (int i = 0; i < Levels.PerWorld; i++) s += Save.Stars(w * Levels.PerWorld + i);
-                _worldStars[w].text = s + " / " + Levels.PerWorld * 3;
-            }
-
-            // Scroll so the newest level is in view.
-            int target = Mathf.Min(unlocked, Levels.Count - 1);
-            var tile = (RectTransform)_tileRefs[target].Button.transform;
-            float tileY = -((RectTransform)tile.parent).anchoredPosition.y - tile.anchoredPosition.y;
-            float view = _scroll.viewport.rect.height;
-            _content.anchoredPosition = new Vector2(0f, Mathf.Clamp(tileY - view * 0.4f, 0f, Mathf.Max(0f, _content.sizeDelta.y - view)));
-            _scroll.velocity = Vector2.zero;
-        }
-
-        void Update()
-        {
-            // The next level to beat breathes.
-            int target = Save.UnlockedLevel;
-            if (target >= _tileRefs.Count) return;
-            var t = _tileRefs[target].Button.transform;
-            float s = 1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.05f;
-            t.localScale = new Vector3(s, s, 1f);
+                icon.Alpha = 1f;
+                App.I.BeginRun();
+            });
         }
     }
 
@@ -259,184 +168,422 @@ namespace Juggle
 
     public sealed class HudScreen : View
     {
-        TextMeshProUGUI _score, _sub, _mult, _comboText, _banner;
-        RectTransform _scoreRt, _goalFill, _goalBar, _multRt, _comboFill, _feverBar, _feverFill, _bannerRt;
-        Image _feverFillImg, _hand;
-        readonly Image[] _pips = new Image[5];
-        int _shownScore = -1, _shownPips = -1;
-        float _shownMult = 1f;
+        TextMeshProUGUI _score, _newBest, _tip;
+        RectTransform _scoreRt;
 
         protected override void Build()
         {
-            var pause = UI.IconButton(Rt, 116f, Art.Pause, () => App.I.Pause());
-            ((RectTransform)pause.transform).Place(0f, 1f, 96f, -96f, 116f, 116f);
+            var pause = UI.Button(Rt, 110f, 110f, UI.Shape.Circle, null, Art.Pause, () => App.I.Pause(), true);
+            pause.Rt().Place(0f, 1f, 90f, -90f, 110f, 110f);
 
-            _score = UI.Text(Rt, "0", 170f, Color.white, true, true);
-            _scoreRt = _score.rectTransform.Place(0.5f, 1f, 0f, -150f, 700f, 200f);
+            // Faint, so balls stay readable when they cross it.
+            _score = UI.Text(Rt, "0", 230f, Ink.Fg, 0.38f);
+            _scoreRt = _score.rectTransform.Place(0.5f, 0.5f, 0f, 560f, 900f, 280f);
 
-            _sub = UI.Text(Rt, "", 44f, new Color(1, 1, 1, 0.9f), true, true);
-            _sub.rectTransform.Place(0.5f, 1f, 0f, -275f, 800f, 60f);
+            _newBest = UI.Text(Rt, "NEW BEST!", 46f, Ink.Fg, 0.9f);
+            _newBest.rectTransform.Place(0.5f, 0.5f, 0f, 400f, 800f, 70f);
+            _newBest.gameObject.AddComponent<Wave>();
 
-            var bar = UI.Pill(Rt, new Color(0f, 0f, 0f, 0.25f), 26f, "goalBar");
-            _goalBar = bar.rectTransform.Place(0.5f, 1f, 0f, -325f, 520f, 26f);
-            var fill = UI.Pill(bar.transform, Color.white, 26f, "fill");
-            _goalFill = fill.rectTransform;
-            _goalFill.anchorMin = Vector2.zero;
-            _goalFill.anchorMax = new Vector2(0f, 1f);
-            _goalFill.offsetMin = _goalFill.offsetMax = Vector2.zero;
-
-            // perfect pips (fill toward fever)
-            for (int i = 0; i < 5; i++)
-            {
-                _pips[i] = UI.Img(Rt, Art.Circle, new Color(1, 1, 1, 0.25f), "pip");
-                _pips[i].rectTransform.Place(0.5f, 1f, (i - 2) * 46f, -380f, 30f, 30f);
-            }
-            var fb = UI.Pill(Rt, new Color(0f, 0f, 0f, 0.3f), 34f, "fever");
-            _feverBar = fb.rectTransform.Place(0.5f, 1f, 0f, -380f, 420f, 34f);
-            _feverFillImg = UI.Pill(fb.transform, Pal.Gold, 34f, "fill");
-            _feverFill = _feverFillImg.rectTransform;
-            _feverFill.anchorMin = Vector2.zero;
-            _feverFill.anchorMax = Vector2.one;
-            _feverFill.offsetMin = _feverFill.offsetMax = Vector2.zero;
-            var fl = UI.Text(fb.transform, "FEVER", 28f, Pal.Ink);
-            fl.rectTransform.sizeDelta = new Vector2(420f, 34f);
-            _feverBar.gameObject.SetActive(false);
-
-            // multiplier
-            var mult = UI.Pill(Rt, Pal.Gold, 100f, "mult");
-            _multRt = mult.rectTransform.Place(1f, 1f, -150f, -100f, 200f, 100f);
-            _mult = UI.Text(mult.transform, "x1", 60f, Pal.Ink);
-            _mult.rectTransform.sizeDelta = new Vector2(200f, 100f);
-            var cb = UI.Pill(mult.transform, new Color(0f, 0f, 0f, 0.25f), 14f, "comboBar");
-            cb.rectTransform.Place(0.5f, 0f, 0f, -24f, 170f, 14f);
-            _comboFill = UI.Pill(cb.transform, Color.white, 14f, "fill").rectTransform;
-            _comboFill.anchorMin = Vector2.zero;
-            _comboFill.anchorMax = Vector2.one;
-            _comboFill.offsetMin = _comboFill.offsetMax = Vector2.zero;
-            _comboText = UI.Text(mult.transform, "", 32f, Color.white, true, true);
-            _comboText.rectTransform.Place(0.5f, 0f, 0f, -66f, 260f, 50f);
-
-            _banner = UI.Text(Rt, "", 110f, Color.white, true, true);
-            _banner.textWrappingMode = TextWrappingModes.Normal;
-            _bannerRt = _banner.rectTransform.Place(0.5f, 0.5f, 0f, 260f, 980f, 360f);
-            _banner.gameObject.SetActive(false);
-
-            _hand = UI.Icon(Rt, Art.Hand, Color.white, 170f);
-            _hand.gameObject.SetActive(false);
+            _tip = UI.Text(Rt, "TAP THE BALL", 50f, Ink.Fg, 0.9f);
+            _tip.rectTransform.Place(0.5f, 0.5f, 0f, -420f, 900f, 80f);
+            _tip.gameObject.AddComponent<Wave>();
         }
 
         void OnEnable()
         {
-            if (Run.I == null) return;
-            Run.I.Banner += ShowBanner;
-            Run.I.ScoreBumped += Bump;
+            if (Game.I == null) return;
+            Game.I.Scored += OnScored;
+            Game.I.BestBeaten += OnBestBeaten;
         }
 
         void OnDisable()
         {
-            if (Run.I == null) return;
-            Run.I.Banner -= ShowBanner;
-            Run.I.ScoreBumped -= Bump;
+            if (Game.I == null) return;
+            Game.I.Scored -= OnScored;
+            Game.I.BestBeaten -= OnBestBeaten;
         }
 
         protected override void OnShow()
         {
-            _shownScore = -1;
-            _shownPips = -1;
-            _shownMult = 1f;
-            _banner.gameObject.SetActive(false);
-            _multRt.localScale = Vector3.zero;
-            Refresh();
+            _score.text = "0";
+            _newBest.gameObject.SetActive(false);
+            _tip.gameObject.SetActive(true);
+            PopIn(_tip.transform, 0.3f);
+            PopIn(_scoreRt, 0.1f);
         }
 
-        void Bump()
+        void OnScored(bool split)
         {
-            _scoreRt.Punch(0.18f, 0.3f);
+            _score.text = Game.I.Score.ToString();
+            _scoreRt.ScorePunch(split ? 1.6f : 1.35f, split ? 0.3f : 0.2f);
+            if (_tip.gameObject.activeSelf)
+                _tip.transform.ScaleTo(Vector3.zero, 0.2f, Ease.InBack, 0f, () => _tip.gameObject.SetActive(false));
         }
 
-        void ShowBanner(string text)
+        void OnBestBeaten()
         {
-            if (!Visible) return;
-            _banner.gameObject.SetActive(true);
-            _banner.text = text;
-            _banner.fontSize = text.Length > 14 ? 62f : 110f;
-            _banner.alpha = 1f;
-            _bannerRt.localScale = Vector3.one * 0.3f;
-            _bannerRt.localEulerAngles = new Vector3(0, 0, Random.Range(-4f, 4f));
-            _bannerRt.ScaleTo(Vector3.one, 0.45f, Ease.OutBack);
-            float hold = text.Length > 14 ? 2.4f : 1.1f;
-            Tween.Run((_banner, 7), _banner, 0.3f, k => _banner.alpha = 1f - k, Ease.InQuad, hold, () => _banner.gameObject.SetActive(false));
+            _newBest.gameObject.SetActive(true);
+            PopIn(_newBest.transform, 0f, 0.2f);
+        }
+    }
+
+    // ==================================================================== Game over
+
+    public sealed class ResultsScreen : View
+    {
+        TextMeshProUGUI _title, _score, _best, _caption, _name, _barText;
+        RectTransform _panel, _barFill, _swatch, _use, _double, _home, _again;
+        Image _swatchOuter, _swatchInner;
+        TextMeshProUGUI _swatchMark;
+        Pressable _doubleBtn;
+        GameResult _r;
+        int _shownTheme = -1;
+        bool _doubled;
+
+        protected override void Build()
+        {
+            var cover = UI.Img(Rt, Art.Square, Ink.Bg, 0.9f, "cover");
+            UI.Fill(cover.rectTransform, -400f);
+            cover.raycastTarget = true;
+
+            _title = UI.Text(Rt, "GAME OVER", 120f);
+            _title.rectTransform.Place(0.5f, 1f, 0f, -290f, 1000f, 170f);
+            _title.gameObject.AddComponent<Wave>();
+
+            var label = UI.Text(Rt, "SCORE", 42f, Ink.Fg, 0.9f);
+            label.rectTransform.Place(0.5f, 1f, 0f, -450f, 600f, 60f);
+            _score = UI.Text(Rt, "0", 250f);
+            _score.rectTransform.Place(0.5f, 1f, 0f, -620f, 900f, 280f);
+            _best = UI.Text(Rt, "", 50f, Ink.Fg, 0.9f);
+            _best.rectTransform.Place(0.5f, 1f, 0f, -790f, 900f, 70f);
+
+            // Theme progress panel
+            _panel = UI.Node("themePanel", Rt).Place(0.5f, 0.5f, 0f, -80f, 900f, 420f);
+            var frame = UI.Round(_panel, Ink.Fg, 56f, 0.1f);
+            UI.Fill(frame.rectTransform);
+
+            _swatch = UI.Node("swatch", _panel).Place(0f, 0.5f, 150f, 62f, 170f, 170f);
+            _swatchOuter = UI.RawImg(_swatch, Art.Circle, Color.gray, "outer");
+            UI.Fill(_swatchOuter.rectTransform);
+            _swatchInner = UI.RawImg(_swatch, Art.Circle, Color.black, "inner");
+            _swatchInner.rectTransform.Place(0.5f, 0.5f, 0f, 0f, 76f, 76f);
+            _swatchMark = UI.Text(_swatch, "?", 70f);
+            _swatchMark.rectTransform.sizeDelta = new Vector2(170f, 170f);
+            Object.DestroyImmediate(_swatchMark.GetComponent<Tint>());
+
+            _caption = UI.Text(_panel, "", 34f, Ink.Fg, 0.9f);
+            _caption.alignment = TextAlignmentOptions.Left;
+            _caption.rectTransform.Place(0f, 0.5f, 555f, 100f, 540f, 50f);
+            _name = UI.Text(_panel, "", 60f);
+            _name.alignment = TextAlignmentOptions.Left;
+            _name.rectTransform.Place(0f, 0.5f, 555f, 40f, 540f, 80f);
+            _name.enableAutoSizing = true;
+            _name.fontSizeMin = 34f;
+            _name.fontSizeMax = 60f;
+
+            var bar = UI.Pill(_panel, Ink.Fg, 34f, 0.18f);
+            bar.rectTransform.Place(0.5f, 0f, 0f, 115f, 780f, 34f);
+            _barFill = UI.Pill(bar.transform, Ink.Fg, 34f).rectTransform;
+            _barFill.anchorMin = Vector2.zero;
+            _barFill.anchorMax = new Vector2(0f, 1f);
+            _barFill.offsetMin = _barFill.offsetMax = Vector2.zero;
+            _barText = UI.Text(_panel, "", 30f, Ink.Fg, 0.9f);
+            _barText.rectTransform.Place(0.5f, 0f, 0f, 55f, 780f, 50f);
+
+            var use = UI.Button(_panel, 230f, 96f, UI.Shape.Pill, "USE IT", null, UseUnlocked, false, 36f);
+            _use = use.Rt().Place(0.5f, 0f, 0f, -80f, 230f, 96f);
+
+            _doubleBtn = UI.Button(Rt, 820f, 130f, UI.Shape.Pill, "DOUBLE YOUR JUGGLES", Art.Video, Double, true, 40f);
+            _double = _doubleBtn.Rt().Place(0.5f, 0f, 0f, 460f, 820f, 130f);
+
+            var home = UI.Button(Rt, 170f, 170f, UI.Shape.Circle, null, Art.Home, () => App.I.LeaveResults(false), true);
+            _home = home.Rt().Place(0.5f, 0f, -310f, 230f, 170f, 170f);
+            var again = UI.Button(Rt, 540f, 170f, UI.Shape.Pill, "PLAY AGAIN", Art.Retry, () => App.I.LeaveResults(true), false, 56f);
+            _again = again.Rt().Place(0.5f, 0f, 90f, 230f, 540f, 170f);
         }
 
-        void Update() => Refresh();
-
-        void Refresh()
+        public void Open(GameResult r)
         {
-            var run = Run.I;
-            if (run == null) return;
+            _r = r;
+            _doubled = false;
+            Show();
 
-            if (run.Score != _shownScore)
+            _title.text = r.NewBest && r.Score > 0 ? "NEW BEST!" : "GAME OVER";
+            _best.text = "BEST  " + Mathf.Max(Prefs.Best, r.Score);
+            _doubleBtn.Label.text = "DOUBLE YOUR " + r.Score + " JUGGLES";
+            bool canDouble = r.Score > 0 && Themes.NextLocked(r.TotalAfter) >= 0 && Monetization.Instance != null
+                             && (Monetization.Instance.RewardedReady || Application.isEditor);
+            _double.gameObject.SetActive(canDouble);
+
+            PopIn(_title.transform, 0f, 0.3f);
+            PopIn(_panel, 0.25f, 0.8f);
+            if (canDouble) PopIn(_double, 0.45f, 0.6f);
+            PopIn(_home, 0.35f, 0.4f);
+            PopIn(_again, 0.4f, 0.4f);
+
+            // Score counts up.
+            _score.text = "0";
+            int target = r.Score;
+            Tween.Run((_score, 1), _score, Mathf.Clamp(target / 40f, 0.3f, 1.1f), k =>
             {
-                _shownScore = run.Score;
-                _score.text = run.Score.ToString();
-            }
-
-            if (_goalBar.gameObject.activeSelf != (run.Level != null)) _goalBar.gameObject.SetActive(run.Level != null);
-            if (run.Level != null)
+                string s = Mathf.RoundToInt(target * k).ToString();
+                if (_score.text != s) { _score.text = s; Sfx.Play(Snd.Tick, 1f + k * 0.6f, 0.4f); }
+            }, Ease.OutCubic, 0.2f, () =>
             {
-                _sub.text = run.GoalValue + " / " + run.Level.Target + "  " + run.Level.GoalShort;
-                _goalFill.anchorMax = new Vector2(Mathf.Lerp(_goalFill.anchorMax.x, run.GoalProgress01, Time.unscaledDeltaTime * 10f), 1f);
-            }
+                _score.transform.ScorePunch(1.25f, 0.25f);
+                if (r.NewBest && r.Score > 0) { Sfx.Play(Snd.NewBest); World.I.Flash(World.Fg, 0.15f); }
+            });
+
+            AnimateProgress(r.TotalBefore, r.TotalAfter, 0.6f);
+        }
+
+        /// <summary>Fills the bar from one total to another, celebrating any unlock on the way.</summary>
+        void AnimateProgress(int from, int to, float delay)
+        {
+            _use.gameObject.SetActive(false);
+            int nextAtStart = Themes.NextLocked(from);
+            int unlockedAfter = Themes.UnlockedCount(to);
+            ShowTarget(nextAtStart, false);
+
+            if (nextAtStart < 0) { SetBar(1f); _barText.text = "EVERY THEME UNLOCKED"; return; }
+
+            int lo = Themes.Requirement(nextAtStart - 1), hi = Themes.Requirement(nextAtStart);
+            float a = Mathf.Clamp01((from - lo) / (float)(hi - lo));
+            bool unlocks = unlockedAfter > nextAtStart;
+            float b = unlocks ? 1f : Mathf.Clamp01((to - lo) / (float)(hi - lo));
+            SetBar(a);
+            _barText.text = (hi - from) + " JUGGLES TO GO";
+
+            Tween.Run((_barFill, 1), _barFill, 0.9f, k =>
+            {
+                SetBar(Mathf.Lerp(a, b, k));
+                int left = Mathf.Max(0, hi - Mathf.RoundToInt(Mathf.Lerp(from, Mathf.Min(to, hi), k)));
+                _barText.text = left > 0 ? left + " JUGGLES TO GO" : "UNLOCKED!";
+            }, Ease.OutCubic, delay, () =>
+            {
+                if (!unlocks) return;
+                // Show the newest theme unlocked by this run.
+                int newest = unlockedAfter - 1;
+                ShowTarget(newest, true);
+                Sfx.Play(Snd.Unlock);
+                Haptics.Play(Haptics.Strength.Heavy);
+                _swatch.localScale = Vector3.one * 1.5f;
+                _swatch.ScaleTo(Vector3.one, 0.5f, Ease.OutElastic);
+                _use.gameObject.SetActive(true);
+                PopIn(_use, 0.15f, 0.3f);
+                int next = Themes.NextLocked(to);
+                if (next >= 0) _barText.text = (Themes.Requirement(next) - to) + " JUGGLES TO THE NEXT ONE";
+                else _barText.text = "EVERY THEME UNLOCKED";
+                SetBar(next >= 0 ? Mathf.Clamp01((to - Themes.Requirement(next - 1)) / (float)(Themes.Requirement(next) - Themes.Requirement(next - 1))) : 1f);
+            });
+        }
+
+        void SetBar(float k) => _barFill.anchorMax = new Vector2(Mathf.Clamp01(k), 1f);
+
+        void ShowTarget(int theme, bool unlocked)
+        {
+            _shownTheme = unlocked ? theme : -1;
+            if (theme < 0) { _caption.text = "THEMES"; _name.text = "ALL DONE!"; theme = Themes.Current; unlocked = true; }
             else
             {
-                int best = Mathf.Max(Save.Data.best, 0);
-                _sub.text = run.Score > best && best > 0 ? "NEW BEST!" : "BEST " + best;
+                _caption.text = unlocked ? "NEW THEME UNLOCKED!" : "NEXT THEME";
+                _name.text = unlocked ? Themes.Names[theme] : "???";
+            }
+            _swatchOuter.color = unlocked ? Themes.Primary(theme) : Themes.LockedPrimary;
+            _swatchInner.color = unlocked ? Themes.Secondary(theme) : Themes.LockedSecondary;
+            _swatchInner.gameObject.SetActive(unlocked);
+            _swatchMark.gameObject.SetActive(!unlocked);
+            _swatchMark.color = Themes.LockedSecondary;
+        }
+
+        void UseUnlocked()
+        {
+            if (_shownTheme < 0) return;
+            Prefs.Theme = _shownTheme;
+            Prefs.Save();
+            World.I.SetTheme(_shownTheme, 0.6f);
+            _use.gameObject.SetActive(false);
+            Haptics.Play(Haptics.Strength.Click);
+        }
+
+        void Double()
+        {
+            if (_doubled) return;
+            void Give()
+            {
+                if (_doubled) return;
+                _doubled = true;
+                int before = Prefs.TotalScore;
+                Game.DoubleJuggles(_r);
+                _doubleBtn.Label.text = "JUGGLES DOUBLED!";
+                _doubleBtn.Interactable = false;
+                Sfx.Play(Snd.Split);
+                AnimateProgress(before, Prefs.TotalScore, 0.1f);
+            }
+            var m = Monetization.Instance;
+            if (m != null && m.RewardedReady) m.ShowRewarded(Give);
+            else if (Application.isEditor) Give();
+            else Toast.Show("NO VIDEO AVAILABLE RIGHT NOW");
+        }
+    }
+
+    // ==================================================================== Themes
+
+    /// <summary>
+    /// The original theme browser, rebuilt: swipe or tap the arrows and the whole
+    /// screen recolours to preview each theme. Locked themes show in grey.
+    /// </summary>
+    public sealed class ThemesScreen : View, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        TextMeshProUGUI _counter, _name, _number, _lockText;
+        RectTransform _preview, _ball, _shadow, _left, _right, _use, _invert, _content;
+        Pressable _useBtn, _invertBtn;
+        int _index;
+        float _dragX;
+
+        protected override void Build()
+        {
+            var hit = UI.Img(Rt, Art.Square, Ink.Bg, 0f, "swipe");
+            UI.Fill(hit.rectTransform, -400f);
+            hit.raycastTarget = true;
+
+            var back = UI.Button(Rt, 110f, 110f, UI.Shape.Circle, null, Art.Back, Close, true);
+            back.Rt().Place(0f, 1f, 90f, -90f, 110f, 110f);
+            _counter = UI.Text(Rt, "", 38f, Ink.Fg, 0.9f);
+            _counter.rectTransform.Place(0.5f, 1f, 0f, -90f, 400f, 60f);
+
+            _content = UI.Node("content", Rt);
+            UI.Fill(_content);
+
+            _name = UI.Text(_content, "", 100f);
+            _name.rectTransform.Place(0.5f, 0.5f, 0f, 620f, 1000f, 150f);
+            _name.enableAutoSizing = true;
+            _name.fontSizeMin = 50f;
+            _name.fontSizeMax = 100f;
+
+            _preview = UI.Node("preview", _content).Place(0.5f, 0.5f, 0f, 160f, 600f, 600f);
+            var shadow = UI.Img(_preview, Art.Circle, Ink.Fg, 0.15f, "shadow");
+            _shadow = shadow.rectTransform.Place(0.5f, 0.5f, 0f, -200f, 260f, 40f);
+            var ball = UI.Img(_preview, Art.Circle, Ink.Fg, 1f, "ball");
+            _ball = ball.rectTransform.Place(0.5f, 0.5f, 0f, 0f, 300f, 300f);
+            _number = UI.Text(_ball, "1", 120f, Ink.Bg);
+            _number.rectTransform.sizeDelta = new Vector2(300f, 300f);
+
+            _lockText = UI.Text(_content, "", 40f, Ink.Fg, 0.9f);
+            _lockText.textWrappingMode = TextWrappingModes.Normal;
+            _lockText.rectTransform.Place(0.5f, 0.5f, 0f, -260f, 900f, 140f);
+
+            var left = UI.Button(Rt, 140f, 140f, UI.Shape.Circle, null, Art.Back, () => Step(-1), true);
+            _left = left.Rt().Place(0.5f, 0.5f, -400f, 160f, 140f, 140f);
+            var right = UI.Button(Rt, 140f, 140f, UI.Shape.Circle, null, Art.Next, () => Step(1), true);
+            _right = right.Rt().Place(0.5f, 0.5f, 400f, 160f, 140f, 140f);
+
+            _useBtn = UI.Button(Rt, 560f, 160f, UI.Shape.Pill, "USE", Art.Check, Use, false, 56f);
+            _use = _useBtn.Rt().Place(0.5f, 0f, 0f, 400f, 560f, 160f);
+            _invertBtn = UI.Button(Rt, 560f, 120f, UI.Shape.Pill, "INVERT COLORS", Art.Invert, ToggleInvert, true, 40f);
+            _invert = _invertBtn.Rt().Place(0.5f, 0f, 0f, 220f, 560f, 120f);
+        }
+
+        protected override void OnShow()
+        {
+            _index = Themes.Current;
+            Refresh(0);
+        }
+
+        void Update()
+        {
+            // The preview ball bounces like it's being juggled.
+            float t = Time.unscaledTime * 2.2f;
+            float h = Mathf.Abs(Mathf.Sin(t));
+            float squash = h < 0.12f ? 1f - (0.12f - h) * 1.2f : 1f;
+            _ball.anchoredPosition = new Vector2(0f, h * 120f);
+            _ball.localScale = new Vector3(2f - squash, squash, 1f);
+            float s = Mathf.Lerp(1f, 0.6f, h);
+            _shadow.localScale = new Vector3(s, s, 1f);
+        }
+
+        void Step(int dir)
+        {
+            int next = Mathf.Clamp(_index + dir, 0, Themes.Count - 1);
+            if (next == _index) return;
+            _index = next;
+            Sfx.Play(Snd.Whoosh, 1f + dir * 0.08f, 0.5f);
+            Refresh(dir);
+        }
+
+        void Refresh(int dir)
+        {
+            bool unlocked = Themes.Unlocked(_index);
+            if (unlocked) World.I.SetTheme(_index, 0.35f);
+            else World.I.SetColors(Themes.LockedPrimary, Themes.LockedSecondary, 0.35f);
+
+            _counter.text = (_index + 1) + " / " + Themes.Count;
+            _name.text = unlocked ? Themes.Names[_index] : "???";
+            _number.text = (_index + 1).ToString();
+
+            if (unlocked) _lockText.text = "";
+            else
+            {
+                bool isNext = _index == Themes.NextLocked(Prefs.TotalScore);
+                _lockText.text = isNext
+                    ? "THIS THEME UNLOCKS IN\n" + (Themes.Requirement(_index) - Prefs.TotalScore) + " MORE JUGGLES"
+                    : "THIS THEME UNLOCKS IN\n??? MORE JUGGLES";
             }
 
-            // multiplier badge
-            float m = run.Multiplier;
-            if (!Mathf.Approximately(m, _shownMult))
-            {
-                bool up = m > _shownMult;
-                _shownMult = m;
-                _mult.text = "x" + m.ToString("0.#");
-                if (m > 1f) { _multRt.localScale = Vector3.one; _multRt.Punch(up ? 0.35f : 0.15f, 0.4f); }
-                else _multRt.ScaleTo(Vector3.zero, 0.2f, Ease.InBack);
-            }
-            _comboFill.anchorMax = new Vector2(run.ComboLeft01, 1f);
-            _comboText.text = run.Combo >= 2 ? run.Combo + " COMBO" : "";
+            _left.gameObject.SetActive(_index > 0);
+            _right.gameObject.SetActive(_index < Themes.Count - 1);
+            _use.gameObject.SetActive(unlocked);
+            _invert.gameObject.SetActive(unlocked);
+            bool inUse = _index == Themes.Current;
+            _useBtn.Label.text = inUse ? "IN USE" : "USE";
+            _useBtn.IconImage.gameObject.SetActive(inUse);
 
-            // pips / fever
-            bool fever = run.Fever;
-            _feverBar.gameObject.SetActive(fever);
-            if (fever)
+            if (dir != 0)
             {
-                _feverFill.anchorMax = new Vector2(run.FeverLeft01, 1f);
-                _feverFillImg.color = Color.HSVToRGB(Time.unscaledTime * 0.8f % 1f, 0.55f, 1f);
+                // Slide the new theme in from the side it came from.
+                _content.MoveFromTo(new Vector2(dir * 260f, 0f), Vector2.zero, 0.35f, Ease.OutBack);
             }
-            int pips = fever ? -1 : Mathf.Min(run.PerfectStreak, 5);
-            if (pips != _shownPips)
-            {
-                for (int i = 0; i < 5; i++)
-                {
-                    _pips[i].gameObject.SetActive(!fever);
-                    bool on = i < pips;
-                    _pips[i].color = on ? Pal.Gold : new Color(1, 1, 1, 0.25f);
-                    if (on && i == pips - 1) _pips[i].transform.Punch(0.6f, 0.3f);
-                }
-                _shownPips = pips;
-            }
+        }
 
-            // tutorial hand
-            var hint = run.Hint;
-            _hand.gameObject.SetActive(hint != null);
-            if (hint != null)
+        void Use()
+        {
+            if (!Themes.Unlocked(_index)) return;
+            bool changed = Prefs.Theme != _index;
+            Prefs.Theme = _index;
+            Prefs.Save();
+            Refresh(0);
+            if (changed)
             {
-                Vector2 p = UI.WorldToCanvas(hint.transform.position, Rt);
-                float bob = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)) * 30f;
-                _hand.rectTransform.anchorMin = _hand.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                _hand.rectTransform.anchoredPosition = p + new Vector2(10f, -90f - bob);
+                Sfx.Play(Snd.Split);
+                Haptics.Play(Haptics.Strength.Click);
+                _preview.ScorePunch(1.25f, 0.3f);
             }
+        }
+
+        void ToggleInvert()
+        {
+            Prefs.Invert = !Prefs.Invert;
+            Prefs.Save();
+            Refresh(0);
+            _preview.ScorePunch(1.15f, 0.25f);
+        }
+
+        void Close()
+        {
+            // Back to the theme in use (the preview may have been on another).
+            World.I.SetTheme(Themes.Current, 0.35f);
+            App.I.GoHome();
+        }
+
+        public void Back() => Close();
+
+        public void OnBeginDrag(PointerEventData e) => _dragX = 0f;
+        public void OnDrag(PointerEventData e) => _dragX += e.delta.x;
+        public void OnEndDrag(PointerEventData e)
+        {
+            float threshold = Screen.width * 0.12f;
+            if (_dragX < -threshold) Step(1);
+            else if (_dragX > threshold) Step(-1);
         }
     }
 }
